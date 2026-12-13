@@ -26,11 +26,17 @@
 //! assert_eq!(found.notes[0].pitch.to_string(), "A4");
 //! ```
 
+pub mod beat;
 pub mod midi;
 pub mod notes;
 pub mod pitch;
+pub mod rhythm;
 pub mod testing;
 
-pub use midi::midi_file;
+pub use beat::Beats;
+pub use midi::{midi_file, score_midi_file};
 pub use notes::{estimate_tuning, find_notes, DetectedNote, NoteSettings, Transcription};
 pub use pitch::{track_pitch, PitchFrame, PitchSettings, PitchTrack};
+pub use rhythm::{
+    find_rhythm, value_name, written_values, Feel, Placed, Rhythm, RhythmSettings, TICKS_PER_BEAT,
+};
