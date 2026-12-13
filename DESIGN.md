@@ -1,8 +1,9 @@
 # Muse — Design Document
 
 **Status:** Draft 5. Implemented so far: phase 1 (`muse-theory` and the `muse` command-line
-tool) and the alto saxophone half of phase 6 (note detection from an MP3, from the command
-line). The application itself is not started.
+tool), the alto saxophone half of phase 6 (note detection from an MP3, from the command
+line) and the beat and rhythm part of phase 7 (tempo, bars and note values for the detected
+notes). The application itself is not started.
 **Last updated:** 2026-12-13
 **Mockups:** interactive mockups of the Transcribe, Score and Chords screens are in
 [`mockups/`](mockups/README.md).
@@ -489,6 +490,31 @@ step proves tiresome.)
 
 The time signature is set by the user and defaults to 4/4. Guessing it is possible later.
 
+**As built (2026-12-13).** `muse detect` works out the beat from the detected notes alone, in
+`muse-transcribe` (`beat.rs`):
+
+1. Each note start is marked, weighted by how long it is until the next one.
+2. The spacings at which the marks most often repeat are found. Each is a possible beat
+   length, and so are half, double, two thirds and one and a half times each.
+3. For each possible length, beats are laid through the piece so that they fall on note starts
+   where they can and stay evenly spaced where they cannot (the dynamic-programming method of
+   Ellis, 2007). The spacing may drift, so a player who speeds up or slows down is followed,
+   and the beat carries on through rests.
+4. The notes are quantised against each set of beats (section 7.5). The set that gives the
+   simplest rhythm wins, counting how complex each beat's pattern is, how far the notes are
+   from their places in milliseconds, and how many beats have no note starting in them, with
+   a mild preference for tempos between about 78 and 156 beats a minute.
+
+Three things cannot be known from the notes and are handled as follows:
+
+| Question | What is done | Override |
+|----------|--------------|----------|
+| Is the tempo this or twice (or half) this? | The simpler reading is chosen and the other is shown next to it. | `--tempo` |
+| Which beat starts the bar? | Guessed from where the long notes start: they are assumed to favour beats 1 and 3. Right for plain tunes, wrong for syncopated ones (see section 7.5). | `--downbeat`, the time of the first beat of any bar |
+| How many beats in a bar? | Not guessed: 4. | `--beats-per-bar` |
+
+Tapping along and dragging bar lines belong to the application and are not built.
+
 ### 7.5 Quantisation
 
 | Step | Problem | Approach |
@@ -503,6 +529,56 @@ The time signature is set by the user and defaults to 4/4. Guessing it is possib
 **Decided (2026-12-13): the style is jazz.** Swing is the expected case: a recording is assumed
 to swing unless the measured long–short ratio is close to even, and triplets are always among
 the subdivisions tried.
+
+**As built (2026-12-13).** The Rhythm, Swing and Note lengths rows are built, in
+`muse-transcribe` (`rhythm.rs`); key signature and note spelling are not.
+
+- Positions are counted in twelfths of a beat, which hold halves, thirds and quarters exactly.
+- Each beat is read as the simplest of: one note on the beat, two eighth notes, a triplet, or
+  four sixteenth notes. A finer grid is the last resort for a beat that fits none of them.
+- Swing is measured as where the second eighth note of a beat typically falls. From 55% of
+  the way through the beat (about 1.2 to 1) the piece is called swung, and that measured place
+  is where the second eighth note is expected. Swung eighth notes are written as even ones.
+  `--feel swing` or `--feel straight` settles it by hand.
+- A note lasts until the next one starts, unless the silence after it is a beat or more, which
+  is a rest. Lengths are named (16th, eighth, triplet eighth, dotted eighth, quarter, dotted
+  quarter, half, dotted half, whole) and split into tied values at bar lines and, where a
+  length has no name of its own, at beats.
+- `muse detect` prints the bar, beat and value of every note, puts them in the JSON, and with
+  `--score-midi` saves a MIDI file with the notes on the grid at the tempo found, which a
+  notation program opens as readable music.
+
+**Measured so far, on test recordings only.** Four tunes whose written rhythm is known were
+played by the synthetic saxophone and run through pitch tracking, note detection, beat finding
+and quantisation: the 39-note swung phrase of section 7.2 (with a triplet and sixteenth notes),
+a plain 16-bar tune in quarter, half and eighth notes, a syncopated 8-bar line whose long notes
+start off the beat and are tied over bar lines, and a 16-bar waltz. Each was played at 5 to 8
+tempos from 56 to 240 beats a minute, the jazz lines with straight, lightly swung and fully
+swung eighth notes, and each under six conditions: exact timing; every note up to 12 ms or
+20 ms early or late; speeding up or slowing down by 8% over the tune; and loose timing, a 5%
+speed-up and reverberation together. That is 312 runs.
+
+| Measure | Result |
+|---------|--------|
+| Tempo right (not half or double) | 312 of 312 |
+| Swung or straight called correctly | 312 of 312 |
+| Notes on the right place in the bar, given the first downbeat | 12,584 of 12,607 |
+| First beat of the bar guessed correctly, plain tune, swung phrase and waltz | 204 of 204 |
+| First beat of the bar guessed correctly, syncopated line | 0 of 108 |
+
+The 26 MP3s of section 7.2 (including the sampled saxophone, which the settings were not
+tuned on) were also run: 23 gave all 39 notes in place with the right values; very heavy
+reverberation and loud echoes gave 35 of 39, where the notes themselves were misdetected. On
+the three-minute recording the beat held from start to finish with all 468 notes in place once
+the first downbeat was given; the guessed bar line there was one beat out.
+
+These results flatter the method in two ways. The settings that choose between a tempo and its
+double were tuned on two of the four tunes, and before a change made after the first
+measurement, loose or drifting timing caused fast tunes to be read at half speed in 15 of 174
+runs. And the timing errors are small
+and random: a real player rushes, lays back, and breathes. Expect a real recording to need
+`--tempo` or `--downbeat` at least some of the time, and free or rubato playing to defeat the
+beat finder altogether.
 
 ### 7.6 Score layouts
 
@@ -618,7 +694,7 @@ model is dropped on import, which is acceptable for a viewer and worth stating p
 | 4 | `muse-score` and the read-only score view with chord symbols; instrument-key selector; metronome looping and cursor; PDF export. | 3 |
 | 5 | `muse-analysis` and the spectrogram view, with playback cursor. | 3 |
 | 6 | **Note detection from the command line:** alto saxophone pitch tracking and the piano model, each writing a MIDI file. Checked on real MP3s before any interface is built for it. **Alto saxophone done (2026-12-13)**, ahead of phases 2 to 5, and not yet tried on a real recording. The piano model is not started. | 3 |
-| 7 | Beat estimation, quantisation and chord labelling: MP3 in, lead-sheet score out, fully automatic. | 4, 6 |
+| 7 | Beat estimation, quantisation and chord labelling: MP3 in, lead-sheet score out, fully automatic. **Beat estimation and rhythm quantisation done (2026-12-13)**, from the command line and for the alto saxophone, not yet tried on a real recording. Key signature, note spelling, chord labelling and the score itself are not started. | 4, 6 |
 | 8 | Note overlay, beat-grid adjustment and chord lane on the spectrogram view. | 5, 7 |
 | 9 | Later candidates: two-staff piano scores, the specialist piano model, statistical chord suggestions, constant-Q transform. | — |
 

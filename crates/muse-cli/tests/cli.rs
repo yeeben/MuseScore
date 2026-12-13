@@ -271,15 +271,22 @@ fn unknown_options_are_rejected() {
 /// Saves the synthetic saxophone phrase as an MP3 in the temporary folder, using the `lame`
 /// encoder. Returns `None` if `lame` is not installed, since Muse itself only reads MP3s.
 fn phrase_as_mp3(name: &str) -> Option<std::path::PathBuf> {
-    use muse_transcribe::testing::{jazz_phrase, render, write_wav, SaxLike};
+    notes_as_mp3(name, &muse_transcribe::testing::jazz_phrase())
+}
+
+/// Saves notes played by the synthetic saxophone as an MP3, as [`phrase_as_mp3`] does.
+fn notes_as_mp3(
+    name: &str,
+    phrase: &[muse_transcribe::testing::SynthNote],
+) -> Option<std::path::PathBuf> {
+    use muse_transcribe::testing::{render, write_wav, SaxLike};
 
     let folder = std::env::temp_dir();
     let wav = folder.join(format!("muse-{name}-{}.wav", std::process::id()));
     let mp3 = wav.with_extension("mp3");
 
-    let phrase = jazz_phrase();
     let seconds = phrase.last().map_or(1.0, |note| note.start + note.seconds) + 1.0;
-    let sound = render(&phrase, seconds, &SaxLike::lifelike(44_100));
+    let sound = render(phrase, seconds, &SaxLike::lifelike(44_100));
     write_wav(&wav, &sound, 44_100).expect("the WAV should be written");
 
     let encoded = Command::new("lame")
@@ -302,6 +309,7 @@ fn detect_finds_the_notes_of_an_mp3_and_saves_them() {
     };
     let json = mp3.with_extension("json");
     let midi = mp3.with_extension("mid");
+    let score = mp3.with_extension("score.mid");
     let curve = mp3.with_extension("csv");
     let path = |file: &std::path::Path| file.to_str().expect("a UTF-8 path").to_string();
 
@@ -312,13 +320,16 @@ fn detect_finds_the_notes_of_an_mp3_and_saves_them() {
         &path(&json),
         "--midi",
         &path(&midi),
+        "--score-midi",
+        &path(&score),
         "--curve",
         &path(&curve),
     ]);
     let saved_json = std::fs::read_to_string(&json).expect("the JSON should be saved");
     let saved_midi = std::fs::read(&midi).expect("the MIDI file should be saved");
+    let saved_score = std::fs::read(&score).expect("the score MIDI file should be saved");
     let saved_curve = std::fs::read_to_string(&curve).expect("the curve should be saved");
-    for file in [&mp3, &json, &midi, &curve] {
+    for file in [&mp3, &json, &midi, &score, &curve] {
         let _ = std::fs::remove_file(file);
     }
 
@@ -332,7 +343,56 @@ fn detect_finds_the_notes_of_an_mp3_and_saves_them() {
         printed.contains("Range:       E♭3 to E♭5 sounding, C4 to C6 written"),
         "{printed}"
     );
-    assert!(printed.contains("Saved the notes as MIDI in "), "{printed}");
+    assert!(
+        printed.contains("Saved the notes as played, as MIDI, in "),
+        "{printed}"
+    );
+    assert!(
+        printed.contains("Saved the notes as written, as MIDI, in "),
+        "{printed}"
+    );
+
+    // The beat: 140 a minute, swung, eight bars, with the first note on beat 2 of bar 1.
+    assert!(
+        printed.contains("Tempo:       140 beats a minute (worked out"),
+        "{printed}"
+    );
+    assert!(
+        printed.contains("Feel:        swung eighth notes"),
+        "{printed}"
+    );
+    assert!(printed.contains("Bars:        8 of 4 beats"), "{printed}");
+    // Every note is where it was written and as long: the phrase has eighth notes, quarter
+    // notes, half notes, a dotted half, a triplet and a run of sixteenth notes.
+    let number_after = |key: &str| -> Vec<u32> {
+        saved_json
+            .split(key)
+            .skip(1)
+            .map(|rest| {
+                let digits: String = rest.chars().take_while(char::is_ascii_digit).collect();
+                digits.parse().expect("a number")
+            })
+            .collect()
+    };
+    let composed = muse_transcribe::testing::jazz_phrase_at(140.0, 2.0 / 3.0).written;
+    let places: Vec<(u32, u32)> = number_after("\"tick\": ")
+        .into_iter()
+        .zip(number_after("\"ticks\": "))
+        .collect();
+    let wanted: Vec<(u32, u32)> = composed
+        .iter()
+        .map(|note| (note.tick, note.ticks))
+        .collect();
+    assert_eq!(places, wanted);
+    assert!(saved_json.contains("\"value\": \"triplet eighth\""));
+    assert!(saved_json.contains("\"value\": \"16th\""));
+    assert!(saved_json.contains("\"value\": \"dotted half\""));
+    // The score file is at 140 beats a minute: 428,571 microseconds a beat.
+    assert_eq!(&saved_score[..4], b"MThd");
+    assert_eq!(
+        &saved_score[22..29],
+        &[0x00, 0xFF, 0x51, 0x03, 0x06, 0x8A, 0x1B]
+    );
 
     // The same notes, in the same order, as were played.
     let played: Vec<u8> = muse_transcribe::testing::jazz_phrase()
@@ -357,6 +417,57 @@ fn detect_finds_the_notes_of_an_mp3_and_saves_them() {
 }
 
 #[test]
+fn detect_takes_the_beat_it_is_given() {
+    // A plain tune at 66 beats a minute is easily read at double speed. Told the tempo, where
+    // a bar starts and that the eighth notes are even, it is written as it was composed.
+    let tune = muse_transcribe::testing::plain_tune_at(66.0);
+    let Some(mp3) = notes_as_mp3("given", &tune.notes) else {
+        eprintln!("skipped: the lame MP3 encoder is not installed");
+        return;
+    };
+    let path = mp3.to_str().expect("a UTF-8 path").to_string();
+    let json = mp3.with_extension("json");
+    let printed = output_of(&[
+        "detect",
+        &path,
+        "--tempo",
+        "66",
+        "--downbeat",
+        "0.3",
+        "--feel",
+        "straight",
+        "--json",
+        json.to_str().expect("a UTF-8 path"),
+    ]);
+    let saved_json = std::fs::read_to_string(&json).expect("the JSON should be saved");
+    let _ = std::fs::remove_file(&mp3);
+    let _ = std::fs::remove_file(&json);
+
+    assert!(
+        printed.contains("Tempo:       66 beats a minute (as given)"),
+        "{printed}"
+    );
+    assert!(
+        printed.contains("Feel:        straight eighth notes (as given)"),
+        "{printed}"
+    );
+    assert!(
+        printed.contains("Bars:        16 of 4 beats; bar 1 starts at 0:00.30 (from the downbeat"),
+        "{printed}"
+    );
+    let ticks: Vec<u32> = saved_json
+        .split("\"tick\": ")
+        .skip(1)
+        .map(|rest| {
+            let digits: String = rest.chars().take_while(char::is_ascii_digit).collect();
+            digits.parse().expect("a number")
+        })
+        .collect();
+    let wanted: Vec<u32> = tune.written.iter().map(|note| note.tick).collect();
+    assert_eq!(ticks, wanted, "{printed}");
+}
+
+#[test]
 fn detect_can_read_part_of_a_recording() {
     let Some(mp3) = phrase_as_mp3("part") else {
         eprintln!("skipped: the lame MP3 encoder is not installed");
@@ -378,6 +489,10 @@ fn detect_can_read_part_of_a_recording() {
         "{printed}"
     );
     assert!(printed.contains("Notes:       4 found"), "{printed}");
+    assert!(
+        printed.contains("Tempo:       not worked out (too few notes to find a beat)"),
+        "{printed}"
+    );
     assert!(
         printed.contains("0:04.58"),
         "times count from the start of the file: {printed}"
