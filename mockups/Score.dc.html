@@ -1,0 +1,283 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>Score</title>
+    <script src="./support.js"></script>
+  </head>
+  <body>
+    <x-dc>
+      <helmet>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap">
+        <style>
+          @font-face{font-family:MuseAcc;src:local('Arial Unicode MS'),local('Arial');unicode-range:U+266D-266F}
+          body{margin:0}
+          *{box-sizing:border-box}
+          button{font:inherit;cursor:pointer}
+          a{color:#F2A33A}a:hover{color:#FFC46B}
+        </style>
+      </helmet>
+      <div style="min-height: 100vh; display: flex; flex-wrap: wrap; background: #14161A; color: #E8EAED; font-family: Inter, MuseAcc, system-ui, sans-serif; font-size: 14px; line-height: 1.4">
+        <nav aria-label="Views" style="flex: 1 1 180px; display: flex; flex-direction: column; gap: 4px; padding: 20px 12px; background: #1C1F25; border-right: 1px solid #323742">
+          <div style="font-family: 'Space Grotesk', sans-serif; font-size: 22px; font-weight: 600; padding: 0 12px 16px">Muse</div>
+          <a href="Main.dc.html" style="display: block; padding: 12px; border-radius: 8px; text-decoration: none; color: #E8EAED">Transcribe</a>
+          <a href="Score.dc.html" aria-current="page" style="display: block; padding: 12px; border-radius: 8px; text-decoration: none; background: #262A32; color: #F2A33A; font-weight: 600">Score</a>
+          <a href="Chords.dc.html" style="display: block; padding: 12px; border-radius: 8px; text-decoration: none; color: #E8EAED">Chords</a>
+        </nav>
+        <main style="flex: 999 1 560px; min-width: 0; padding: 24px 28px; display: flex; flex-direction: column; gap: 16px">
+          <header style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px">
+            <h1 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 28px; font-weight: 600">Score</h1>
+            <span style="padding: 4px 10px; border-radius: 6px; background: #262A32; color: #A3A9B5; font-size: 13px">{{ sourceLabel }}</span>
+            <div role="group" aria-label="Written for" style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 4px; border-radius: 10px; background: #1C1F25; border: 1px solid #323742">
+              <span style="padding: 0 8px; color: #A3A9B5">Written for</span>
+              <sc-for list="{{ insts }}" as="i" hint-placeholder-count="3">
+                <button onClick="{{ i.pick }}" aria-pressed="{{ i.on }}" style="min-height: 44px; padding: 0 14px; border: 0; border-radius: 7px; background: {{ i.bg }}; color: {{ i.fg }}; font-weight: 500">{{ i.label }}</button>
+              </sc-for>
+            </div>
+            <div style="margin-left: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 6px">
+              <span aria-live="polite" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%)">{{ exported }}</span>
+              <sc-for list="{{ exports }}" as="x" hint-placeholder-count="3">
+                <button onClick="{{ x.pick }}" style="min-height: 44px; padding: 0 14px; border: 1px solid {{ x.line }}; border-radius: 8px; background: #262A32; color: #E8EAED; font-weight: 500">{{ x.label }}</button>
+              </sc-for>
+            </div>
+          </header>
+          <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 22px; padding: 10px 14px; background: #1C1F25; border: 1px solid #323742; border-radius: 12px">
+            <div style="display: flex; align-items: center; gap: 14px">
+              <button onClick="{{ togglePlay }}" style="min-height: 44px; min-width: 84px; padding: 0 18px; border: 0; border-radius: 8px; background: #F2A33A; color: #14161A; font-weight: 600">{{ playLabel }}</button>
+              <div aria-hidden="true" style="display: flex; gap: 8px">
+                <sc-for list="{{ dots }}" as="d" hint-placeholder-count="4">
+                  <div style="width: 14px; height: 14px; border-radius: 50%; border: 2px solid #A3A9B5; background: {{ d.bg }}"></div>
+                </sc-for>
+              </div>
+              <span style="font-variant-numeric: tabular-nums; min-width: 120px">{{ posLabel }}</span>
+            </div>
+            <div style="display: flex; align-items: center; gap: 6px">
+              <span style="color: #A3A9B5">Tempo</span>
+              <button onClick="{{ tempoDown }}" aria-label="Slower" style="min-width: 44px; min-height: 44px; border: 1px solid #323742; border-radius: 8px; background: #262A32; color: #E8EAED; font-size: 18px">−</button>
+              <span style="min-width: 108px; text-align: center; font-variant-numeric: tabular-nums">{{ tempoLabel }}</span>
+              <button onClick="{{ tempoUp }}" aria-label="Faster" style="min-width: 44px; min-height: 44px; border: 1px solid #323742; border-radius: 8px; background: #262A32; color: #E8EAED; font-size: 18px">+</button>
+            </div>
+            <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px">
+              <sc-for list="{{ toggles }}" as="g" hint-placeholder-count="4">
+                <label style="display: flex; align-items: center; gap: 7px; min-height: 44px"><input type="checkbox" checked="{{ g.on }}" onChange="{{ g.flip }}" style="width: 18px; height: 18px; accent-color: #F2A33A"> {{ g.label }}</label>
+              </sc-for>
+            </div>
+          </div>
+          <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-height: 44px; margin: -6px 0">
+            <span style="font-weight: 600">{{ selLabel }}</span>
+            <span style="color: #A3A9B5">{{ selHint }}</span>
+            <sc-if value="{{ hasSel }}" hint-placeholder-val="{{ false }}">
+              <button onClick="{{ clearSel }}" style="min-height: 44px; padding: 0 8px; border: 0; background: transparent; color: #A3A9B5; text-decoration: underline">Clear selection</button>
+            </sc-if>
+            <div style="display: flex; align-items: center; gap: 6px; margin-left: auto">
+              <span style="color: #A3A9B5">Zoom</span>
+              <button onClick="{{ zoomOut }}" aria-label="Zoom out" style="min-width: 44px; min-height: 44px; border: 1px solid #323742; border-radius: 8px; background: #262A32; color: #E8EAED; font-size: 18px">−</button>
+              <span style="min-width: 44px; text-align: center; font-variant-numeric: tabular-nums">{{ zoomLabel }}</span>
+              <button onClick="{{ zoomIn }}" aria-label="Zoom in" style="min-width: 44px; min-height: 44px; border: 1px solid #323742; border-radius: 8px; background: #262A32; color: #E8EAED; font-size: 18px">+</button>
+            </div>
+          </div>
+          <section aria-label="Lead sheet" style="background: #FBFAF6; color: #1B1B1B; border-radius: 8px; padding: 24px 32px 16px; overflow-x: auto">
+            <div style="min-width: 640px; zoom: {{ zoom }}">
+              <h2 style="margin: 0; text-align: center; font-family: Georgia, serif; font-size: 26px; font-weight: 400">{{ title }}</h2>
+              <div style="display: flex; justify-content: space-between; font-family: Inter, MuseAcc, sans-serif; font-size: 13px; padding: 4px 0 0">
+                <span>{{ writtenFor }}</span>
+                <span>{{ keyLabel }} · ♩ = {{ bpm }}</span>
+              </div>
+              <sc-for list="{{ systems }}" as="sys" hint-placeholder-count="2">
+                <div style="position: relative; height: 158px">
+                  <div aria-hidden="true" style="position: absolute; left: 0; right: 0; top: 80px; height: 1px; background: #1B1B1B"></div>
+                  <div aria-hidden="true" style="position: absolute; left: 0; right: 0; top: 90px; height: 1px; background: #1B1B1B"></div>
+                  <div aria-hidden="true" style="position: absolute; left: 0; right: 0; top: 100px; height: 1px; background: #1B1B1B"></div>
+                  <div aria-hidden="true" style="position: absolute; left: 0; right: 0; top: 110px; height: 1px; background: #1B1B1B"></div>
+                  <div aria-hidden="true" style="position: absolute; left: 0; right: 0; top: 120px; height: 1px; background: #1B1B1B"></div>
+                  <div aria-hidden="true" style="position: absolute; left: 0; top: 80px; width: 1px; height: 41px; background: #1B1B1B"></div>
+                  <div aria-hidden="true" style="position: absolute; left: 0; top: 48px; font-family: 'Apple Symbols', 'Noto Music', 'Segoe UI Symbol', serif; font-size: 104px; line-height: 1">𝄞</div>
+                  <sc-for list="{{ sys.flats }}" as="f" hint-placeholder-count="0">
+                    <div aria-hidden="true" style="position: absolute; left: {{ f.left }}; top: {{ f.top }}; font-family: Georgia, serif; font-size: 24px; line-height: 24px">♭</div>
+                  </sc-for>
+                  <sc-if value="{{ sys.first }}" hint-placeholder-val="{{ false }}">
+                    <div aria-hidden="true" style="position: absolute; left: 86px; top: 80px; font-family: Georgia, serif; font-size: 25px; font-weight: 700; line-height: 20px">4<br>4</div>
+                  </sc-if>
+                  <div style="position: absolute; left: 112px; right: 0; top: 0; bottom: 0">
+                    <sc-for list="{{ sys.bars }}" as="b" hint-placeholder-count="4">
+                      <div style="position: absolute; left: {{ b.left }}; width: 25%; top: 0; bottom: 0">
+                        <button onClick="{{ b.pick }}" aria-pressed="{{ b.on }}" aria-label="{{ b.aria }}" style="position: absolute; left: 1px; right: 2px; top: 54px; height: 94px; padding: 0; border: 0; border-radius: 4px; background: {{ b.bg }}"></button>
+                        <div style="position: absolute; left: 6px; top: 0; font-size: 10px; color: #5F5F5F; pointer-events: none">{{ b.num }}</div>
+                        <div style="position: absolute; left: 6px; top: 16px; font-family: Inter, MuseAcc, sans-serif; font-size: 18px; font-weight: 600; pointer-events: none">{{ b.chord }}</div>
+                        <div aria-hidden="true" style="position: absolute; right: 0; top: 80px; width: {{ b.endW }}; height: 41px; background: #1B1B1B"></div>
+                      </div>
+                    </sc-for>
+                    <sc-for list="{{ sys.ledgers }}" as="l" hint-placeholder-count="0">
+                      <div aria-hidden="true" style="position: absolute; left: {{ l.left }}; top: {{ l.top }}; width: 22px; height: 1px; margin-left: -11px; background: #1B1B1B; pointer-events: none"></div>
+                    </sc-for>
+                    <sc-for list="{{ sys.notes }}" as="n" hint-placeholder-count="0">
+                      <div aria-hidden="true" style="position: absolute; left: {{ n.left }}; top: {{ n.top }}; width: 0; height: 0; pointer-events: none">
+                        <div style="position: absolute; left: -7px; top: -5px; width: 14px; height: 10px; border-radius: 50%; transform: rotate(-20deg); background: {{ n.fill }}; border: 2px solid {{ n.ink }}"></div>
+                        <div style="position: absolute; left: {{ n.stemX }}; top: {{ n.stemY }}; width: 1.5px; height: {{ n.stemH }}; background: {{ n.ink }}"></div>
+                      </div>
+                    </sc-for>
+                    <sc-if value="{{ sys.cur }}" hint-placeholder-val="{{ false }}">
+                      <div aria-hidden="true" style="position: absolute; left: {{ sys.curLeft }}; top: 56px; width: 3px; height: 90px; border-radius: 2px; background: #C2410C; opacity: 0.75; pointer-events: none"></div>
+                    </sc-if>
+                  </div>
+                </div>
+              </sc-for>
+            </div>
+          </section>
+          <section aria-label="Keyboard visualiser" style="display: flex; flex-wrap: wrap; align-items: center; gap: 16px 28px; padding: 14px; background: #1C1F25; border: 1px solid #323742; border-radius: 12px">
+            <div aria-hidden="true" style="position: relative; flex: 1 1 420px; max-width: 620px; height: 96px; display: flex; gap: 2px">
+              <sc-for list="{{ whites }}" as="w" hint-placeholder-count="14">
+                <div style="flex: 1; border-radius: 0 0 4px 4px; background: {{ w.bg }}; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 4px; font-size: 10px; color: #14161A">{{ w.label }}</div>
+              </sc-for>
+              <sc-for list="{{ blacks }}" as="k" hint-placeholder-count="10">
+                <div style="position: absolute; left: {{ k.left }}; top: 0; width: 4.4%; height: 58px; margin-left: -2.2%; border-radius: 0 0 3px 3px; background: {{ k.bg }}"></div>
+              </sc-for>
+            </div>
+            <div style="flex: 1 1 240px; display: flex; flex-direction: column; gap: 6px">
+              <div style="display: flex; align-items: center; gap: 8px"><span aria-hidden="true" style="width: 12px; height: 12px; border-radius: 3px; background: #F2A33A"></span>Sounding <strong>{{ sounding }}</strong></div>
+              <div style="display: flex; align-items: center; gap: 8px"><span aria-hidden="true" style="width: 12px; height: 12px; border-radius: 3px; background: #5CC8E0"></span>Chord <strong>{{ chordNow }}</strong></div>
+              <div style="color: #A3A9B5">The keyboard always shows sounding pitch, whichever instrument the score is written for.</div>
+            </div>
+          </section>
+        </main>
+      </div>
+    </x-dc>
+    <script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1360,"height":880}}'>
+      class Component extends DCLogic {
+        state = this.init();
+        init() {
+          let saved = null;
+          try { saved = JSON.parse(localStorage.getItem('muse.transcribe')); } catch (e) { saved = null; }
+          this.saved = saved && saved.names && saved.stage === 'review' ? saved : null;
+          return { inst: this.saved && this.saved.inst === 'piano' ? 'concert' : 'alto', pos: 0, playing: false, loop: false, countIn: true, click: true, notes: true, tempo: 100, sel: null, zoom: 1, exported: '' };
+        }
+        mel() {
+          return [[0, 1, 67], [1, 1, 70], [2, 2, 75], [4, 1, 74], [5, 1, 72], [6, 2, 67], [8, 1, 68], [9, 1, 72], [10, 1, 70], [11, 1, 68], [12, 2, 65], [14, 2, 74], [16, 1, 67], [17, 1, 70], [18, 2, 74], [20, 1, 72], [21, 1, 68], [22, 2, 67], [24, 1, 65], [25, 1, 68], [26, 1, 70], [27, 1, 74], [28, 4, 75]];
+        }
+        range() { const c = this.state.sel; return c ? [c.a * 4, (c.b + 1) * 4] : [0, 32]; }
+        now() { return this.ctx ? this.ctx.currentTime : performance.now() / 1000; }
+        bps() { return 96 * this.state.tempo / 100 / 60; }
+        componentWillUnmount() { this.stop(); }
+        blip(t, accent) {
+          const c = this.ctx, o = c.createOscillator(), g = c.createGain();
+          o.frequency.value = accent ? 1600 : 1000;
+          g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.25, t + 0.002); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.05);
+          o.connect(g); g.connect(c.destination); o.start(t); o.stop(t + 0.06);
+        }
+        tone(t, midi, len) {
+          const c = this.ctx, o = c.createOscillator(), g = c.createGain();
+          o.type = 'triangle'; o.frequency.value = 440 * Math.pow(2, (midi - 69) / 12);
+          g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.2, t + 0.015); g.gain.exponentialRampToValueAtTime(0.1, t + len * 0.6); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+          o.connect(g); g.connect(c.destination); o.start(t); o.stop(t + len + 0.02);
+        }
+        sched(b0, b1, aB, aT, bps, r) {
+          if (!this.ctx || b1 <= b0) return;
+          const s = this.state, at = (b) => aT + (b - aB) / bps;
+          for (let n = Math.ceil(b0 - 1e-6); n < b1 - 1e-6; n++) if (s.click || n < r[0]) this.blip(at(n), ((n - r[0]) % 4 + 4) % 4 === 0);
+          if (s.notes) this.mel().forEach((m) => { if (m[0] >= b0 - 1e-6 && m[0] < b1 - 1e-6 && m[0] >= r[0]) this.tone(at(m[0]), m[2], m[1] / bps * 0.95); });
+        }
+        start() {
+          try { this.ctx = this.ctx || new (window.AudioContext || window.webkitAudioContext)(); if (this.ctx.state === 'suspended') this.ctx.resume(); } catch (e) { this.ctx = null; }
+          const r = this.range();
+          this.aB = r[0] - (this.state.countIn ? 4 : 0);
+          this.aT = this.now() + 0.08;
+          this.schedT = 0;
+          this.setState({ playing: true, pos: this.aB });
+          this.timer = setInterval(() => this.tick(), 25);
+        }
+        stop() { clearInterval(this.timer); this.timer = null; }
+        tick() {
+          const s = this.state, r = this.range(), bps = this.bps(), now = this.now();
+          let pos = this.aB + (now - this.aT) * bps;
+          if (pos >= r[1]) {
+            if (!s.loop) { this.stop(); this.setState({ playing: false, pos: r[0] }); return; }
+            this.aT += (r[1] - this.aB) / bps; this.aB = r[0];
+            pos = this.aB + (now - this.aT) * bps;
+          }
+          const t0 = Math.max(this.schedT, now), t1 = now + 0.15;
+          if (t1 > t0) {
+            const b0 = this.aB + (t0 - this.aT) * bps, b1 = this.aB + (t1 - this.aT) * bps;
+            this.sched(b0, Math.min(b1, r[1]), this.aB, this.aT, bps, r);
+            if (b1 > r[1] && s.loop) this.sched(r[0] + Math.max(0, b0 - r[1]), r[0] + (b1 - r[1]), r[0], this.aT + (r[1] - this.aB) / bps, bps, r);
+            this.schedT = t1;
+          }
+          this.setState({ pos: pos });
+        }
+        setTempo(p) {
+          if (this.state.playing) { const now = this.now(); this.aB += (now - this.aT) * this.bps(); this.aT = now; }
+          this.setState({ tempo: p });
+        }
+        renderVals() {
+          const s = this.state, saved = this.saved;
+          const NN = ['C', 'D♭', 'D', 'E♭', 'E', 'F', 'G♭', 'G', 'A♭', 'A', 'B♭', 'B'], PC = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+          const rootPc = (l, a) => (PC[l] + (a === '♭' ? 11 : a === '♯' ? 1 : 0)) % 12;
+          const INST = {
+            concert: { label: 'Concert (C)', long: 'concert pitch', off: 0, semis: 0, key: 'E♭ major', flats: [4, 7, 3] },
+            alto: { label: 'E♭ · alto sax', long: 'alto saxophone in E♭', off: 5, semis: 9, key: 'C major', flats: [] },
+            bflat: { label: 'B♭ · tenor sax, trumpet', long: 'B♭ instruments', off: 1, semis: 2, key: 'F major', flats: [4] }
+          };
+          const cur = INST[s.inst];
+          const concert = saved ? saved.names : ['E♭maj7', 'Cm7', 'Fm7', 'B♭7', 'E♭maj7', 'A♭maj7', 'Fm7', 'E♭6'];
+          const tr = (nm) => nm.replace(/([A-G])([♭♯]?)/g, (_, l, a) => NN[(rootPc(l, a) + cur.semis) % 12]);
+          const Q = { '': [0, 4, 7], 'm': [0, 3, 7], '7': [0, 4, 7, 10], 'maj7': [0, 4, 7, 11], 'm7': [0, 3, 7, 10], '6': [0, 4, 7, 9], 'm6': [0, 3, 7, 9], 'm7♭5': [0, 3, 6, 10], '9': [0, 4, 7, 10, 2], 'm9': [0, 3, 7, 10, 2], 'maj9': [0, 4, 7, 11, 2], '9sus': [0, 5, 7, 10, 2], '7sus': [0, 5, 7, 10], 'dim': [0, 3, 6], 'sus4': [0, 5, 7] };
+          const pcsOf = (nm) => { const m = (nm || '').match(/^([A-G])([♭♯]?)([^/]*)/); if (!m) return []; const q = Q[m[3]] || (m[3][0] === 'm' && m[3].slice(0, 3) !== 'maj' ? Q.m : Q['']); return q.map((i) => (rootPc(m[1], m[2]) + i) % 12); };
+          const mel = this.mel(), r = this.range();
+          const STEP = { 63: 0, 65: 1, 67: 2, 68: 3, 70: 4, 72: 5, 74: 6, 75: 7 };
+          const y = (st) => 120 - 5 * st;
+          const counting = s.playing && s.pos < r[0];
+          const cb = Math.min(31.999, Math.max(s.pos, r[0]));
+          const now = s.playing && !counting ? mel.filter((n) => n[0] <= cb && cb < n[0] + n[1])[0] : null;
+          const pickBar = (i) => () => { const c = s.sel; const n = !c ? { a: i, b: i } : c.a === c.b && c.a === i ? null : c.a === c.b ? { a: Math.min(c.a, i), b: Math.max(c.a, i) } : { a: i, b: i }; this.stop(); this.setState({ sel: n, playing: false, pos: 0 }); };
+          const systems = [0, 1].map((si) => {
+              const notes = [], ledgers = [];
+              mel.filter((n) => Math.floor(n[0] / 16) === si).forEach((n) => {
+                  const st = STEP[n[2]] + cur.off, left = ((n[0] - si * 16 + 0.5) / 16 * 100) + '%';
+                  const on = n === now, ink = on ? '#C2410C' : '#1B1B1B', up = st < 4;
+                  notes.push({ left: left, top: y(st) + 'px', ink: ink, fill: n[1] >= 2 ? 'transparent' : ink, stemX: up ? '5.5px' : '-7px', stemY: up ? '-33px' : '1px', stemH: n[1] >= 4 ? '0px' : '32px' });
+                  for (let ls = 10; ls <= st; ls += 2) ledgers.push({ left: left, top: y(ls) + 'px' });
+              });
+              return {
+                first: si === 0, notes: notes, ledgers: ledgers,
+                flats: cur.flats.map((st, i) => ({ left: (48 + i * 11) + 'px', top: (y(st) - 14) + 'px' })),
+                bars: [0, 1, 2, 3].map((b) => { const i = si * 4 + b, on = !!s.sel && i >= s.sel.a && i <= s.sel.b; return { left: (b * 25) + '%', num: i + 1, chord: tr(concert[i] || ''), on: on, bg: on ? 'rgba(242,163,58,0.24)' : 'transparent', aria: 'Bar ' + (i + 1) + (on ? ', selected' : ''), endW: i === 7 ? '4px' : '1px', pick: pickBar(i) }; }),
+                cur: s.playing && Math.floor(cb / 16) === si, curLeft: ((cb - si * 16) / 16 * 100) + '%'
+              };
+          });
+          const bar = Math.floor(cb / 4), pcs = pcsOf(concert[bar]);
+          const whites = [], blacks = [];
+          for (let m = 60; m <= 83; m++) {
+            const pc = m % 12, isBlack = [1, 3, 6, 8, 10].indexOf(pc) >= 0;
+            const lit = now && now[2] === m ? '#F2A33A' : (m < 72 && pcs.indexOf(pc) >= 0 ? '#5CC8E0' : null);
+            if (isBlack) blacks.push({ left: (whites.length / 14 * 100) + '%', bg: lit || '#14161A' });
+            else whites.push({ bg: lit || '#E8EAED', label: pc === 0 ? 'C' + (m / 12 - 1) : '' });
+          }
+          const rel = s.pos - r[0], beat = ((Math.floor(rel) % 4) + 4) % 4;
+          const on = { bg: '#F2A33A', fg: '#14161A' }, off = { bg: 'transparent', fg: '#E8EAED' };
+          const base = (saved ? saved.file : 'blues_take2.mp3').replace(/\.[^.]+$/, '');
+          const bpm = Math.round(96 * s.tempo / 100);
+          const flip = (k) => () => { const u = {}; u[k] = !s[k]; this.setState(u); };
+          const ZOOMS = [0.8, 1, 1.25], zi = ZOOMS.indexOf(s.zoom);
+          return {
+            systems: systems, whites: whites, blacks: blacks,
+            title: base.replace(/_/g, ' ').replace(/([a-z])(\d)/gi, '$1 $2').replace(/^./, (c) => c.toUpperCase()),
+            sourceLabel: (saved ? 'From ' + saved.file : 'Sample lead sheet') + ' · read-only',
+            insts: Object.keys(INST).map((k) => ({ label: INST[k].label, on: k === s.inst, bg: k === s.inst ? on.bg : off.bg, fg: k === s.inst ? on.fg : off.fg, pick: () => this.setState({ inst: k }) })),
+            exports: [['PDF', '.pdf'], ['MusicXML', '.musicxml'], ['MIDI', '.mid']].map((x) => ({ label: s.exported === x[1] ? 'Saved ✓' : x[0], line: s.exported === x[1] ? '#F2A33A' : '#323742', pick: () => this.setState({ exported: x[1] }) })), exported: s.exported ? 'Saved ' + base + s.exported : '',
+            toggles: [['countIn', 'Count-in'], ['click', 'Click'], ['notes', 'Play notes'], ['loop', 'Loop']].map((g) => ({ label: g[1], on: s[g[0]], flip: flip(g[0]) })),
+            dots: [0, 1, 2, 3].map((i) => ({ bg: s.playing && i === beat ? (i === 0 ? '#F2A33A' : '#E8EAED') : 'transparent' })),
+            writtenFor: 'Written for ' + cur.long, keyLabel: cur.key, bpm: bpm, tempoLabel: s.tempo + '% · ' + bpm + ' bpm',
+            playLabel: s.playing ? 'Stop' : 'Play', posLabel: counting ? 'Count-in · ' + (Math.floor(rel) + 5) : s.playing ? 'Bar ' + (bar + 1) + ' · beat ' + (beat + 1) : 'Stopped',
+            hasSel: !!s.sel, selLabel: s.sel ? (s.sel.a === s.sel.b ? 'Bar ' + (s.sel.a + 1) : 'Bars ' + (s.sel.a + 1) + '–' + (s.sel.b + 1)) + ' selected' : 'Whole piece',
+            selHint: s.sel ? (s.sel.a === s.sel.b ? 'Click another bar to extend the range. Play starts here.' : 'Play starts at the first selected bar.') : 'Click a bar to practise a section.',
+            zoom: s.zoom, zoomLabel: Math.round(s.zoom * 100) + '%',
+            sounding: now ? NN[now[2] % 12] + (Math.floor(now[2] / 12) - 1) : '—', chordNow: (concert[bar] || '—') + ' (concert)',
+            togglePlay: () => { if (s.playing) { this.stop(); this.setState({ playing: false, pos: r[0] }); } else this.start(); },
+            tempoDown: () => this.setTempo(Math.max(40, s.tempo - 10)), tempoUp: () => this.setTempo(Math.min(120, s.tempo + 10)),
+            zoomOut: () => this.setState({ zoom: ZOOMS[Math.max(0, zi - 1)] }), zoomIn: () => this.setState({ zoom: ZOOMS[Math.min(2, zi + 1)] }),
+            clearSel: () => { this.stop(); this.setState({ sel: null, playing: false, pos: 0 }); }
+          };
+        }
+      }
+    </script>
+  </body>
+</html>

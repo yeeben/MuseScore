@@ -1,0 +1,600 @@
+# Muse — Design Document
+
+**Status:** Draft 4, for discussion. Nothing is implemented yet.
+**Last updated:** 2026-12-13
+**Mockups:** interactive mockups of the Transcribe, Score and Chords screens are in
+[`mockups/`](mockups/README.md).
+
+Muse is a desktop application for studying and practising music. It displays and plays scores
+with a metronome, provides chord tools with a piano keyboard visualiser, shows recordings as
+spectrograms, and transcribes an MP3 of a single piano or alto saxophone into sheet music with
+chord symbols above the bars. It is a Tauri application with its core written in Rust.
+
+## Decisions so far
+
+| Topic | Decision |
+|-------|----------|
+| User interface | Tauri with a web view. Scores can also be exported as PDF. |
+| Sheet music | Read-only. Muse displays, plays and transposes scores; it never edits notation. |
+| Audio source | MP3 files the user chooses. No recording in the app, no YouTube import. |
+| Instruments | Piano and alto saxophone are the main cases. One instrument per recording. |
+| Transposition | By choosing the reading instrument's key (concert pitch, E♭ alto saxophone, …). |
+| Corrections | Allowed in the spectrogram view only: notes, bar lines and chords, before engraving. |
+| Score layout | A lead sheet for both instruments: one melody staff with chord symbols above. |
+| Piano keyboard | A visualiser. Keys can be clicked to choose notes for chord identification; there is no MIDI input and no recording from it. |
+| Removed | Instrument isolation; whole-song heatmap and comparison; MIDI keyboard input. |
+
+**Changes in draft 4:** recorded the decisions above; removed in-app recording, the live
+microphone spectrogram and MIDI keyboard input; moved all correction of a transcription out of
+the score and into the spectrogram view; replaced free transposition with an instrument-key
+selector; added the keyboard visualiser (section 5.7).
+
+---
+
+## 1. Summary of the feasibility read
+
+| Feature | Feasibility | Why |
+|---------|-------------|-----|
+| View sheet music | High | Solved by the Verovio engraving engine. |
+| Metronome over score sections | High | Standard audio scheduling. The score cursor needs a time map, which the engraving engine provides. |
+| Notes on piano → chord name | High | Pure music theory. Small, testable, no dependencies. |
+| Chord name → piano keys | High | The inverse of the above. |
+| Chord suggestion engine | High (rule-based) to Medium (data-driven) | Useful suggestions come from simple theory rules. Better ones need a progression corpus. |
+| Transposition by instrument key | High | Arithmetic on the score model, plus correct key signatures and note spelling. |
+| Spectrogram view | High | Well-understood signal processing. The design work is in the frequency axis, not the computation. |
+| Alto saxophone MP3 → notes | High | A saxophone plays one note at a time. Tracking a single pitch is classic signal processing and needs no machine learning. |
+| Piano MP3 → notes | Medium-high | Many notes at once needs a trained model. Good open ones exist and solo piano is the case they handle best. |
+| Notes → readable score | Medium (one melodic line) to Medium-hard (two-staff piano) | Detectors report notes in seconds; a score needs beats, bars and note spelling. Finding the beat in a solo recording is the weak point. |
+| Chord symbols above the bars | Medium-high for piano, **Medium for saxophone** | A piano plays the harmony, so it can be read from the notes. A saxophone line contains no chords: they must be inferred, and several answers are usually defensible. |
+
+Three things decide whether transcription feels good, in this order: getting the bar lines in
+the right place (section 7.4), keeping the written rhythm simple (7.5), and being honest that
+saxophone chords are suggestions (7.7).
+
+---
+
+## 2. Goals, assumptions and non-goals
+
+### Goals
+
+- A single desktop app for macOS (Apple Silicon is the development machine).
+- Everything runs locally and offline.
+- Scores are stored in an open format (MusicXML) so they are never locked into Muse.
+- An MP3 of solo piano or solo alto saxophone becomes a readable score with chord symbols.
+
+### Assumptions for transcription
+
+- The recording contains **one instrument only**: a piano or an alto saxophone. No backing
+  track, no band, no singing.
+- The user says which instrument it is. Muse does not guess.
+- A recording that breaks these assumptions is not rejected, but the result will be poor and
+  that is outside the design.
+
+### Non-goals
+
+- Editing sheet music in any form.
+- Recording audio in the app, live microphone input, and importing from YouTube.
+- MIDI keyboard input.
+- Transcribing recordings with more than one instrument, and isolating instruments.
+- Whole-song heatmaps and song comparison.
+- Windows, Linux, mobile or web builds. The architecture should not prevent them, but they are
+  not tested.
+
+---
+
+## 3. The two technical foundations
+
+### 3.1 How sheet music gets drawn — decided
+
+There is no mature music engraving library written in Rust, and engraving (spacing, beaming,
+stem direction, ties, collisions) is a multi-year problem. Muse uses **Verovio**, a C++
+engraving engine compiled to WebAssembly, inside a **[Tauri](https://tauri.app) web view**.
+
+- MusicXML in, SVG out. Chord symbols in the MusicXML are drawn above the staff.
+- Every note in the SVG has an ID, which makes the moving playback cursor straightforward.
+- Verovio provides a time map from score position to milliseconds, which drives the metronome
+  cursor.
+- The application shell, all logic and all audio are Rust. The web view draws the score, the
+  keyboard visualiser, the spectrogram and the controls, and forwards input. It holds no logic.
+- **PDF export** uses the same SVG pages, so a printed score matches the screen.
+
+Alternatives considered and set aside: Verovio linked into a native Rust interface (more work,
+weaker score view), OpenSheetMusicDisplay (weaker engraving), LilyPond (batch only).
+
+### 3.2 How the piano model runs
+
+Only piano transcription needs a trained model; saxophone does not (section 7.2). Piano models
+are published as PyTorch or TensorFlow. Options for running one from Rust:
+
+| Option | For | Against |
+|--------|-----|---------|
+| **ONNX Runtime via the `ort` crate** (recommended) | In-process, no Python at run time, can use Apple's CoreML acceleration | The model must be available in ONNX form. |
+| Python side-car process | Any model works immediately using its reference code | Ships a large Python environment. Not "written in Rust". |
+| Pure Rust inference (`candle`, `burn`, `tract`) | No native dependency | The model must be re-implemented or may hit unsupported operators. |
+
+**Recommendation:** ONNX Runtime, starting with a model that already ships in ONNX form
+(section 7.3). No Python is needed at any stage.
+
+---
+
+## 4. Architecture
+
+A Cargo workspace. Each crate below the app is a plain library with no user interface dependency,
+so it can be tested from the command line.
+
+```
+muse/
+├── crates/
+│   ├── muse-theory      pitches, intervals, scales, keys, chords; identify, voice, suggest
+│   ├── muse-score       score model; MusicXML import/export; MIDI export; transposition
+│   ├── muse-audio       MP3 decoding, resampling, playback engine, metronome, sampler
+│   ├── muse-analysis    spectrograms and pitch-axis mapping
+│   ├── muse-transcribe  pitch tracking, piano model, beat grid, quantisation, chord labelling
+│   └── muse-cli         command-line front end for testing every crate without the app
+├── app/
+│   ├── src-tauri        Tauri shell: commands, background jobs, project storage
+│   └── ui               web front end: score view, keyboard visualiser, chord views,
+│                        spectrogram view with note overlay, transport
+└── models/              piano model, downloaded on first use, not committed
+```
+
+Dependencies: `muse-theory` depends on nothing. `muse-score` uses `muse-theory`.
+`muse-analysis` uses `muse-audio`. `muse-transcribe` uses all four. The app uses everything.
+
+```
+ MP3 file chosen by the user                                         muse-audio
+      │
+      ├──────────────► spectrogram view                              muse-analysis
+      │                      ▲
+      ▼                      │ notes, bar lines and chords drawn on top;
+ note detection ─────────────┤ all corrections happen here           muse-transcribe
+   alto saxophone: pitch     │
+     tracking                │
+   piano: model              │
+      │                      │
+      ▼                      │
+ beat grid ──────────────────┤
+   estimated, then adjusted  │
+      │                      │
+      ▼                      │
+ quantisation ──► Score      │                                       muse-score
+      │                      │
+      ▼                      │
+ chord labelling ────────────┘                                       muse-theory
+      │
+      ▼
+ MusicXML ──► Verovio ──► score view (read-only) ──► PDF
+                               │
+                               ├──► instrument key selector (transposition)
+                               └──► metronome, cursor, loop ──► keyboard visualiser
+
+ CHORD TOOLS:  chord views ⇄ muse-theory ⇄ suggestions ──► keyboard visualiser
+               (the same chord matching and progression rules label the transcription)
+```
+
+### Likely building blocks
+
+Versions and licences to be confirmed when each is adopted.
+
+| Need | Candidate |
+|------|-----------|
+| Application shell | Tauri 2 |
+| Engraving | Verovio (WebAssembly build) |
+| Audio output | `cpal` |
+| MP3 decoding | `symphonia` (also reads AAC, FLAC, WAV and Ogg at no extra cost) |
+| Resampling | `rubato` |
+| Fourier transforms | `rustfft`, `realfft` |
+| Model inference (piano only) | `ort` (ONNX Runtime) with the CoreML provider |
+| Note playback | `rustysynth` or `oxisynth` with a piano SoundFont |
+| MIDI export | `midly` |
+| PDF export | `svg2pdf`, or the web view's print function |
+
+---
+
+## 5. Scores, chords and the keyboard
+
+### 5.1 Score viewing
+
+- Shows scores produced by transcription, and MusicXML files (`.musicxml`, `.mxl`) opened from
+  disk.
+- Rendered with Verovio, paged or continuous scroll, with zoom.
+- **Read-only.** There is no way to change a note, rhythm or symbol on the score. A
+  transcription is corrected in the spectrogram view before it is engraved (section 7.8).
+- Export as PDF, MusicXML or MIDI. MusicXML export means a score can still be edited in
+  MuseScore if that is ever wanted.
+
+### 5.2 Transposition by instrument key
+
+A selector above the score sets which instrument the score is written for. Changing it rewrites
+the notes, the key signature and the chord symbols together.
+
+| Selection | Written relative to what sounds | Example: a tune sounding in E♭ major |
+|-----------|--------------------------------|--------------------------------------|
+| Concert pitch (piano) | The same | Written in E♭ major |
+| **Alto saxophone (E♭)** | A major sixth higher | Written in C major |
+| Tenor saxophone (B♭) | A major ninth higher | Written in F major |
+| Soprano saxophone, trumpet, clarinet (B♭) | A major second higher | Written in F major |
+| Baritone saxophone (E♭) | An octave and a major sixth higher | Written in C major |
+
+- Piano and alto saxophone are the first two entries built and tested. The others are the same
+  code with a different interval and are included because they cost nothing.
+- A transcription always detects sounding pitch. An alto saxophone transcription opens written
+  for alto by default; a piano transcription opens at concert pitch. Either can be switched,
+  so a piano recording can be read on the alto and the reverse.
+- Note spelling follows the new key (C major up a major second is D major with F♯ and C♯, not
+  G♭ and D♭).
+- An opened MusicXML file that already declares a transposing instrument is read accordingly.
+
+### 5.3 Metronome and section practice
+
+- Select a bar range in the score and loop it.
+- Tempo follows the score's markings, scaled by a practice percentage (for example 60%).
+- Count-in bars, accented downbeats, optional beat subdivisions.
+- A cursor moves through the score in time with the click. Verovio's time map gives the
+  position of every note in milliseconds.
+- Optionally play the score's notes through a piano sampler along with the click.
+- For a transcribed score, optionally play the original MP3 in place of the sampler. The beat
+  grid from section 7.4 ties each bar to its place in the recording.
+- A free-running metronome with no score loaded.
+
+Selecting bars for a loop is a selection for playback only; it does not change the score.
+
+**Design point:** clicks are generated inside the audio callback by counting samples. A timer on
+the user interface thread would drift and jitter audibly. The audio thread owns the clock; the
+user interface reads the current position from it.
+
+### 5.4 Chord identification
+
+Input: a set of notes chosen by clicking keys on the keyboard visualiser (section 5.7).
+
+Method: reduce to pitch classes, try each as the root, match the resulting interval set against a
+table of chord qualities, and rank the candidates.
+
+- Reports all plausible names, best first. C–E–G–A is both C6 and Am7/C; the lowest note and the
+  current key decide the order.
+- Handles inversions and slash chords, omitted fifths, extensions (9, 11, 13), alterations
+  (♭9, ♯11), suspended and added-note chords.
+- Spells notes according to the key in force (G♯ in E major, A♭ in E♭ major).
+- Shows the intervals and scale degrees, so the view explains *why* it is that chord.
+
+### 5.5 Chord to keys
+
+Pick root, quality, extensions and inversion; the keyboard visualiser lights the keys.
+
+- Beyond the block chord, offer voicings: inversions, shell voicings (root, third, seventh),
+  rootless voicings, and a left-hand/right-hand split.
+- Play the chord through the sampler.
+- Sequence several chords into a progression and step through them. This is also the input to the
+  suggestion engine.
+
+### 5.6 Chord suggestion engine
+
+Given a key and the progression so far, rank candidates for the next chord. Three layers, each
+useful without the next:
+
+1. **Theory rules.** Diatonic chords by function (tonic, predominant, dominant), secondary
+   dominants, borrowed chords from the parallel mode, tritone substitutions. Each suggestion
+   carries its reason, for example "V of vi" or "borrowed from C minor". No data needed.
+2. **Statistics.** An n-gram model over a corpus of real progressions, so that common moves rank
+   above merely legal ones, optionally per genre. Candidate corpora exist (for example
+   Chordonomicon and the McGill Billboard set); the licence of each must be checked before use.
+3. **Voice leading.** Re-rank by how smoothly the suggested chord can be reached from the current
+   voicing on the keyboard.
+
+The engine has a second job: it supplies the "which chord tends to follow which" knowledge used
+to label transcriptions (section 7.7). Layer 2 improves both.
+
+**Open question:** suggest for what purpose? Writing your own progressions, re-harmonising an
+existing melody, and "what would work here in a jazz standard" want different rankings.
+
+### 5.7 Piano keyboard visualiser
+
+One on-screen keyboard, used everywhere, whose job is to show notes.
+
+| Where | What it shows |
+|-------|---------------|
+| Chord to keys | The keys of the chosen chord and voicing. |
+| Chord identification | The selected keys, with the chord tones labelled by scale degree. |
+| Score playback | Keys light as the cursor passes each note. |
+| Transcription playback | Detected notes light in time with the MP3. |
+| Any bar with a chord symbol | The chord of the current bar, in a second colour. |
+
+- It always shows **sounding pitch**. When the score is displayed for alto saxophone, the
+  keyboard still lights the keys that actually sound, and says so. This is what makes it useful
+  for finding saxophone notes and chords on a piano.
+- There is no MIDI keyboard input and no playing-to-record.
+- Full 88 keys, with the option to zoom to the range in use.
+
+**Decided (2026-12-12):** keys can be clicked to toggle notes on and off for chord
+identification. That is the only input the keyboard takes.
+
+---
+
+## 6. Recordings and the spectrogram view
+
+### 6.1 Getting audio in
+
+The user picks an MP3 file. Muse decodes it with `symphonia`, mixes it to mono and resamples it
+to the rate each stage expects. MP3 compression at ordinary bitrates does not noticeably hurt
+note detection. Other common formats work through the same decoder, but MP3 is the tested path.
+
+### 6.2 Spectrogram view
+
+A spectrogram shows time left to right, frequency bottom to top, and loudness as colour. It is
+computed by cutting the recording into short overlapping windows and taking the Fourier transform
+of each.
+
+**Frequency axis.** This is the main design choice.
+
+| Axis | Rows | Good for | Weakness |
+|------|------|----------|----------|
+| Linear | Equal steps in Hz | Audio engineering: hiss, hum, codec cut-offs | Half the picture is above 10 kHz, where there are no notes. Everything musical is squashed into the bottom. |
+| Mel | Roughly how the ear spaces pitch | The common "what it sounds like" picture | Rows do not line up with notes. |
+| **Pitch (recommended default)** | Equal steps per semitone, three rows per semitone | Music. A piano keyboard runs up the side; a played note is a horizontal line at its key. | Needs care at low frequencies (below). |
+
+Muse offers the pitch axis by default and linear as an alternative.
+
+**The time/frequency trade-off.** A short window places events precisely in time but blurs
+pitch; a long window does the reverse. With a 93 ms window, neighbouring semitones blur together
+below roughly middle C. With a 370 ms window the bass register resolves, but fast notes smear.
+Approach: compute three transforms with long, medium and short windows and use each for the
+register it suits (long for low rows, short for high rows). This is three times a very small
+cost. A true constant-Q transform is the more principled version and can replace it later if the
+seams are visible.
+
+**Rendering.**
+
+- Rust computes the spectrogram once and stores it as decibel values, one byte per cell. For a
+  five-minute recording on the pitch axis this is about 26,000 columns by 340 rows, under 10 MB.
+- The front end applies the colour map and the loudness range. Changing either is therefore
+  instant and needs no recomputation.
+- Time-reduced copies (each half the width of the previous) are kept so that zooming out to the
+  whole recording stays smooth.
+- Colour maps are perceptually uniform (for example magma or viridis), so equal steps in loudness
+  look like equal steps in colour. The classic rainbow map invents edges that are not in the
+  music.
+
+**Interaction.**
+
+- Play the MP3 with a cursor moving across the spectrogram. Scroll and zoom in time.
+- Hover readout: time, frequency, nearest note name and octave, level.
+- Click a row to hear that pitch on the sampler, for checking a note by ear.
+- Select a time range to loop it.
+- Optional overlay of harmonic guides: point at a note and mark where its overtones fall.
+
+**What to expect when reading it.** Every note from a real instrument appears as a stack of
+lines: the note itself plus its overtones an octave, a twelfth, two octaves above, and so on.
+The picture therefore shows more lines than there are notes.
+
+**Performance.** Analysis of a five-minute recording should take about a second, most of it
+decoding the file. This is an estimate to confirm in the first prototype.
+
+The pitch-axis spectrogram is also the surface on which transcriptions are checked and
+corrected (section 7.8). That is the main reason to build it before transcription.
+
+---
+
+## 7. Transcription
+
+### 7.1 Overview
+
+Five stages. The first differs by instrument; the rest are shared.
+
+1. **Note detection.** MP3 → notes with a pitch, a start time and an end time in seconds.
+2. **Beat grid.** Where each beat and bar line falls in the recording.
+3. **Quantisation.** Notes in seconds → rhythms in bars, with key signature and note spelling.
+4. **Chord labelling.** A chord symbol for each bar.
+5. **Engraving.** The read-only score.
+
+Stages 1 to 4 run automatically when an MP3 is opened, so a first score appears with no input
+beyond choosing the instrument. The spectrogram view (7.8) is where their results are checked
+and corrected.
+
+### 7.2 Alto saxophone note detection
+
+A saxophone sounds one note at a time, so the task is to follow a single pitch. The pYIN
+algorithm does this without any trained model: for each 10 ms of audio it reports the pitch and
+whether a note is sounding at all. It is a few hundred lines of Rust.
+
+Knowing the instrument helps. An alto saxophone sounds from about D♭3 to A5, with a little more
+above for altissimo. Restricting the tracker to that range removes most octave errors.
+
+Turning the pitch curve into notes takes more care than the tracking itself:
+
+| Behaviour | Handling |
+|-----------|----------|
+| Vibrato (pitch wavering several times a second) | Treat as one note at the centre pitch. |
+| Scoops, bends and falls | Take the pitch the note settles on; do not write the slide as extra notes. |
+| The same note tongued twice | Split on the dip in loudness, since the pitch does not change. |
+| Breath and key noise | Discard: no stable pitch, very short. |
+| Remaining octave jumps | pYIN's smoothing removes most; reject single-frame leaps. |
+| Growl, multiphonics, altissimo squeals | Unreliable. Left for manual correction. |
+
+**Expectation:** on a clean, close recording most notes are right. Errors concentrate in fast
+runs, grace notes and heavy room reverb, where one note rings into the next.
+
+### 7.3 Piano note detection
+
+A piano sounds many notes at once and each note's overtones overlap the others. Methods without
+a trained model exist but are clearly less accurate, so this stage uses one.
+
+| Model | Size | Notes |
+|-------|------|-------|
+| **Basic Pitch** (Spotify) — start here | Very small | Already published in ONNX form. Fast on CPU. General-purpose, so less accurate on piano than a specialist. |
+| High-resolution piano transcription (Kong et al.) | Roughly 170 MB | Trained on piano only. Clearly more accurate, and detects the sustain pedal. Needs converting to ONNX, which should be possible but is unconfirmed. |
+
+Plan: ship Basic Pitch first because it carries no conversion risk, measure it on real
+recordings, and move to the specialist model if the errors are too frequent.
+
+**Expectation:** on clean solo piano most notes are right. Typical errors are missed quiet
+inner notes, extra notes an octave or a fifth above real ones (overtones mistaken for notes),
+and unreliable note endings, especially with the sustain pedal down.
+
+### 7.4 Beat grid
+
+This stage matters most for readability, and it is hardest for exactly the recordings in scope:
+a solo instrument has no drummer marking the beat.
+
+| Source | How | Reliability |
+|--------|-----|-------------|
+| **Estimated** (always run first) | Find note onsets, find the tempo that best explains their spacing, and place beats along it. | Fair for steady playing. Poor for free or expressive timing, and for saxophone lines with long held notes. |
+| **Adjusted by hand** | Tap along during playback, or set a tempo and the first downbeat; drag bar lines on the spectrogram where the player pushes or pulls. | Exact once done; a minute or two of work per recording. |
+
+Because audio only ever arrives as a finished MP3, there is no way to know the beat for
+certain. For a steady performance the estimate will often be right, or right apart from where
+bar one starts. For anything with flexible timing, expect to set the grid by hand. (Recording
+in Muse against its own metronome would give an exact grid, and is the natural addition if this
+step proves tiresome.)
+
+The time signature is set by the user and defaults to 4/4. Guessing it is possible later.
+
+### 7.5 Quantisation
+
+| Step | Problem | Approach |
+|------|---------|----------|
+| Rhythm | Snap note starts to the grid without turning human timing into unreadable rhythms. | For each beat, try a small set of subdivisions (halves, thirds, quarters) and keep the simplest that fits. |
+| Swing | Jazz eighth notes are played long–short. Written literally they become a mess of triplets and dotted rhythms. | Measure the long–short ratio across the piece. If it swings, write plain eighths and mark the score "Swing". |
+| Note lengths | Detected endings are unreliable. | Run each note to the next note or a sensible rest; use the fewest ties and rests. |
+| Key signature | Which key is it in? | Compare the notes used against standard major and minor key profiles. Relative major and minor (C major, A minor) are the usual confusion; the user can override. |
+| Note spelling | Is that black key F♯ or G♭? | Spell by key and by melodic direction. |
+| Hands and voices (two-staff piano only) | Which notes go on which staff; melody and accompaniment in one hand. | Deferred with the two-staff layout below. |
+
+### 7.6 Score layouts
+
+| Layout | Used for | Difficulty |
+|--------|----------|-----------|
+| **Single staff with chord symbols** | Alto saxophone | The base case. One line, one voice. |
+| **Lead sheet from piano** | Piano: the top line as melody, chord symbols from everything played | Same as the saxophone case once the melody is picked out as the highest sounding notes. Reads cleanly even when inner notes were missed. |
+| Two-staff piano with chord symbols (later) | Piano, every note | Adds the hand split and voice separation. This is where transcribed piano scores usually become cluttered. |
+
+**Decided (2026-12-12):** the lead sheet is the output for both instruments. A two-staff piano
+score is not part of the first version and stays a possible later addition.
+
+One limit of the piano lead sheet to be aware of: the melody is taken as the highest sounding
+note at each moment. Where the accompaniment rises above the tune, or the tune sits in the left
+hand, the wrong line is picked. Those notes can be removed in the spectrogram view.
+
+### 7.7 Chord symbols
+
+One chord per bar by default, with a second at the half bar where the harmony clearly changes.
+
+**Method, shared by both instruments.** For each bar, add up how long each of the twelve note
+names sounds, weighting the lowest note and the strong beats more heavily. Score every candidate
+chord by how well it explains that bar, using the chord table from section 5.4. Then choose the
+*sequence* of chords across the whole piece that fits the bars best while also forming a likely
+progression, using the rules from section 5.6. Prefer the simplest chord that explains the
+notes: C, not C6/9, unless the extra notes are held.
+
+**Piano.** The harmony is in the recording, usually stated by the left hand.
+
+- Expect triads and seventh chords to be mostly right.
+- Expect errors with rootless jazz voicings (the root is not played, so a different chord with
+  the same notes is named), with passing chords shorter than half a bar, and with thin textures.
+- Extensions and alterations are reported only when clearly sustained.
+
+**Alto saxophone.** A single line has no chords in it. Muse infers the harmony the line
+*implies*.
+
+- Lines that outline the chords, as in much jazz improvisation, give good evidence.
+- Slow melodies with long notes give little: a held G fits C, Em, G, A7 and many others. The
+  progression rules break the tie, so the result is a sensible harmonisation, not necessarily
+  the one the composer wrote.
+- Inferred symbols are therefore marked as suggestions.
+
+Chord symbols are worked out at sounding pitch and transpose with the score (section 5.2).
+
+### 7.8 Checking and correcting in the spectrogram view
+
+The score is read-only, so everything that can be corrected is corrected here, on the data the
+score is built from. Detected notes are drawn as bars on the pitch-axis spectrogram, the beat
+grid as vertical lines, and the chord for each bar in a lane along the top.
+
+- A wrong note is visible at once: its bar does not sit on a bright line.
+- **Notes:** delete, add, move and resize. Hide low-confidence notes in bulk.
+- **Beat grid:** first downbeat, tempo, individual bar lines, time signature.
+- **Chords:** click a bar's chord to see ranked alternatives and pick one, or type in a known
+  chord chart (for example a twelve-bar blues in F) to replace inference altogether.
+- Play the MP3, the detected notes on the sampler, or both together, with the keyboard
+  visualiser following.
+- "Engrave" rebuilds the score from the corrected data. Corrections are saved, so nothing is
+  lost by going back and forth.
+
+None of this is required: a score is produced without it. It is the difference between a rough
+first pass and a score worth practising from.
+
+**Decided (2026-12-12):** corrections are allowed here and nowhere else. The score itself stays
+read-only.
+
+### 7.9 Running time
+
+Saxophone detection should take a few seconds for a five-minute recording. Piano detection
+depends on the model, from seconds to perhaps a minute or two. Both are estimates. Piano
+detection runs as a background job with progress and cancel, and its result is cached.
+
+---
+
+## 8. Data and storage
+
+- **Scores** are ordinary `.musicxml` files wherever the user keeps them.
+- **A transcription** is a folder, so that corrections survive and stages can be re-run:
+
+  ```
+  My Tune.muse/
+  ├── project.json      instrument, tuning, time signature, key, beat grid, chord choices
+  ├── source.mp3        the recording
+  ├── notes.json        detected notes with the user's corrections
+  └── score.musicxml    the engraved result, at sounding pitch
+  ```
+
+  The instrument-key selection is stored as a setting and applied on display, so the saved
+  score is never transposed twice.
+
+- **Caches** (spectrograms, raw model output) live in the application's data folder, keyed by a
+  hash of the audio and the settings. Safe to delete at any time.
+- **Chord progressions** built in the chord views are saved as small JSON files.
+
+The internal score model in `muse-score` is deliberately smaller than MusicXML: parts, staves,
+bars, voices, notes, rests, ties, chord symbols, key, time and tempo. Anything Muse does not
+model is dropped on import, which is acceptable for a viewer and worth stating plainly.
+
+---
+
+## 9. Proposed order of work
+
+| Phase | Deliverable | Depends on |
+|-------|-------------|------------|
+| 1 | `muse-theory` and `muse-cli`: chord identification, chord spelling, voicings, rule-based suggestions, with thorough tests. | Nothing |
+| 2 | Tauri app shell with the keyboard visualiser and both chord views. | 1 |
+| 3 | `muse-audio`: MP3 decoding, playback, sampler, free-running metronome. | 2 |
+| 4 | `muse-score` and the read-only score view with chord symbols; instrument-key selector; metronome looping and cursor; PDF export. | 3 |
+| 5 | `muse-analysis` and the spectrogram view, with playback cursor. | 3 |
+| 6 | **Note detection from the command line:** alto saxophone pitch tracking and the piano model, each writing a MIDI file. Checked on real MP3s before any interface is built for it. | 3 |
+| 7 | Beat estimation, quantisation and chord labelling: MP3 in, lead-sheet score out, fully automatic. | 4, 6 |
+| 8 | Note overlay, beat-grid adjustment and chord lane on the spectrogram view. | 5, 7 |
+| 9 | Later candidates: two-staff piano scores, the specialist piano model, statistical chord suggestions, constant-Q transform. | — |
+
+Phases 4, 5 and 6 are independent of each other. Phase 6 is deliberately early and cheap: it
+shows how good the raw note detection is on your own MP3s before the larger investment in
+phases 7 and 8.
+
+---
+
+## 10. Risks
+
+| Risk | Severity | Mitigation |
+|------|----------|------------|
+| Bar lines land in the wrong place on solo recordings | High | Beat-grid adjustment in the spectrogram view. With MP3-only input there is no exact source for the beat. |
+| Written rhythms are too fussy to read, and the score cannot be edited | Medium | Simplest-fit quantisation; swing detection; lead sheet before two-staff piano; MusicXML export as a last resort. |
+| Inferred saxophone chords are taken as fact | Medium | Marked as suggestions; ranked alternatives in the chord lane; typed-in chord charts. |
+| Piano note detection is not accurate enough | Medium | Phase 6 measures it early; the specialist model is the upgrade path. |
+| The specialist piano model will not convert to ONNX | Low | Stay on Basic Pitch, or run that one model through a side-car. |
+| Low notes are blurred on the pitch axis | Low | Multi-resolution transform from the start; constant-Q later if needed. |
+| Verovio lacks an interaction we need | Low | Its SVG is ordinary DOM, so overlays can be drawn on top. |
+
+---
+
+## 11. Open questions
+
+1. **Style.** Jazz, pop, classical? It sets how much weight swing detection and extended chords
+   deserve.
+2. **Chord suggestions.** For writing, for re-harmonising, or for a particular style?
