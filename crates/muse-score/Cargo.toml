@@ -1,0 +1,9 @@
+[package]
+name = "muse-score"
+description = "The read-only score model for a lead sheet, written out as MusicXML."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+muse-theory = { path = "../muse-theory" }

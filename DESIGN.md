@@ -1,10 +1,15 @@
 # Muse — Design Document
 
-**Status:** Draft 6. Implemented so far: phase 1 (`muse-theory` and the `muse` command-line
+**Status:** Draft 7. Implemented so far: phase 1 (`muse-theory` and the `muse` command-line
 tool), phase 2 (the application window with the keyboard visualiser and the chord views), the
-alto saxophone half of phase 6 (note detection from an MP3, from the command line) and the
-beat and rhythm part of phase 7 (tempo, bars and note values for the detected notes). In the
-application, the Transcribe and Score screens are placeholders.
+alto saxophone half of phase 6 (note detection from an MP3), the beat and rhythm part of
+phase 7 (tempo, bars and note values for the detected notes), and first versions of the
+three screens that phases 4, 5 and 8 describe: Transcribe (spectrogram, detected notes and
+beat grid, with corrections) and Score (a read-only lead sheet with transposition, metronome,
+loop and export). Not built: piano transcription, chord symbols on the score, opening
+MusicXML files, saving a project, and sound from Rust (the app's sound is still the web
+view's stand-in). Nothing has yet been tried on a recording of a real saxophone playing
+alone.
 **Last updated:** 2026-12-13
 **Mockups:** interactive mockups of the Transcribe, Score and Chords screens are in
 [`mockups/`](mockups/README.md).
@@ -166,6 +171,24 @@ Dependencies: `muse-theory` depends on nothing. `muse-score` uses `muse-theory`.
   `suggest_chords`) are thin wrappers over functions in `app/src-tauri/src/chords.rs`, which
   call `muse-theory`. The front end stores a chord as the pitch class of its root and its
   quality, and asks Rust how to spell it, so a progression is respelled when the key changes.
+- **One recording is open at a time, and Rust keeps it** (`app/src-tauri/src/transcribe.rs`).
+  The commands `open_recording`, `find_notes`, `make_spectrogram`, `spectrogram_cells`,
+  `recording_audio`, `edit_notes` and `adjust_grid` act on it. Every correction goes to Rust
+  and comes back as the whole transcription, so the screen never holds a version of its own.
+  The spectrogram's cells and the sound cross to the web view as raw bytes, not JSON.
+- **The score is never stored.** `lead_sheet` engraves it afresh from the open transcription
+  each time the Score screen asks (`app/src-tauri/src/score.rs`, on top of `muse-score`), so
+  the two screens cannot disagree. `choose_export_path`, `export_score` and `print_score`
+  save it.
+- **Verovio is a file in the repository**, `app/ui/vendor/verovio-toolkit-wasm.js` (version
+  6.4.1, 7.4 MB, LGPL-3.0), loaded the first time a score is shown. The content security
+  policy allows WebAssembly for it and nothing else new: Verovio's own style sheets and font,
+  which arrive inside every page it draws, are taken out by `score.js` and supplied from
+  `styles.css` instead.
+- **The screens can be opened in an ordinary browser** for development:
+  `cargo run -p muse-app --example web_bridge -- recording.mp3` serves `app/ui` on
+  `127.0.0.1:4174` with the same commands and the same content security policy. The file
+  dialogs are replaced there by the path on the command line and a temporary file.
 - **Tauri is pinned to the newest version that builds with Rust 1.87**, the version the
   workspace declares (that is Tauri 2.11; the current release, 2.13, needs Rust 1.92). The workspace uses Cargo's
   resolver 3 so that updating dependencies keeps to that rule. Raising `rust-version` and
@@ -233,6 +256,14 @@ Versions and licences to be confirmed when each is adopted.
 - Export as PDF, MusicXML or MIDI. MusicXML export means a score can still be edited in
   MuseScore if that is ever wanted.
 
+**As built (2026-12-13).** The Score screen shows the lead sheet of the open transcription
+only; opening a MusicXML file from disk is not built, and `muse-score` has no MusicXML
+reader. The pages are drawn by Verovio one below the other with zoom, and end below the last
+line. MusicXML and MIDI are saved through a save dialog. PDF goes through the system's print
+dialog, with print styles that leave only the pages; this has not been tried in the
+application yet. The key signature is worked out from the notes (Krumhansl and Schmuckler's
+key profiles) and can be chosen instead, since a short melody often fits two keys.
+
 ### 5.2 Transposition by instrument key
 
 A selector above the score sets which instrument the score is written for. Changing it rewrites
@@ -272,6 +303,18 @@ Selecting bars for a loop is a selection for playback only; it does not change t
 **Design point:** clicks are generated inside the audio callback by counting samples. A timer on
 the user interface thread would drift and jitter audibly. The audio thread owns the clock; the
 user interface reads the current position from it.
+
+**As built (2026-12-13).** The Score screen has a bar-range loop, tempo from 40% to 200%, a
+one-bar count-in, an accented first beat, a metronome that can be turned off, the tune played
+along, and a cursor: the note being played is coloured on the page and lit on the keyboard,
+and a click on a note or a bar starts from there. Swung eighth notes are written evenly and
+played where the player put them. Not built: beat subdivisions, playing the original MP3
+under the score, and a metronome with no score.
+
+The design point above is **not yet met**. Sound still comes from the web view: clicks and
+notes are scheduled on the WebAudio clock a quarter of a second ahead, which keeps them
+steady (the clock is the audio hardware's, not a user-interface timer), and the cursor reads
+its position from that clock. It moves to the audio thread in Rust with phase 3.
 
 ### 5.4 Chord identification
 
@@ -425,6 +468,16 @@ decoding the file. This is an estimate to confirm in the first prototype.
 
 The pitch-axis spectrogram is also the surface on which transcriptions are checked and
 corrected (section 7.8). That is the main reason to build it before transcription.
+
+**As built (2026-12-13).** `muse-analysis` computes the pitch-axis picture directly: C1 to C8,
+three rows to the semitone with the middle row on the note, a hundred columns a second, one
+byte a cell from −90 dB to full scale, and the rows tuned to the recording's own A. No single
+window suits the whole range, so there are three: 372 ms below 185 Hz, 186 ms up to 540 Hz and
+93 ms above, each computed on a copy of the sound reduced to the sample rate that band needs.
+A semitone is resolved from about A4 upwards and a whole tone at E3; lower than that,
+neighbouring notes blur, which is the limit of a Fourier picture at this time resolution. The
+web view colours the cells (magma, the top 62 dB of the recording) and scales them to the
+zoom. The linear and logarithmic axes and the constant-Q transform are not built.
 
 ---
 
@@ -637,6 +690,12 @@ One limit of the piano lead sheet to be aware of: the melody is taken as the hig
 note at each moment. Where the accompaniment rises above the tune, or the tune sits in the left
 hand, the wrong line is picked. Those notes can be removed in the spectrogram view.
 
+**As built (2026-12-13).** `muse-score` builds the single staff from the quantised notes:
+rests in the gaps, notes split into tied values at bar lines and beats, triplets bracketed,
+eighths beamed by the beat, and each note spelled for the key. It writes MusicXML 4.0 for any
+of the five instruments, moving notes and key signature together, and MIDI. It holds chord
+symbols and writes them, but nothing fills them in yet (section 7.7).
+
 ### 7.7 Chord symbols
 
 One chord per bar by default, with a second at the half bar where the harmony clearly changes.
@@ -692,6 +751,16 @@ first pass and a score worth practising from.
 **Decided (2026-12-12):** corrections are allowed here and nowhere else. The score itself stays
 read-only.
 
+**As built (2026-12-13).** The Transcribe screen draws the notes as bars (unsure ones as
+dashed outlines) and the beats and numbered bar lines over the spectrogram. Notes can be
+selected, raised and lowered by a semitone, started and ended earlier or later in steps of
+20 ms, deleted and added by clicking on a pitch; unsure notes can be hidden in bulk, and all
+corrections undone. The beat grid's tempo, bar start (a beat at a time), beats in a bar and
+feel can be set, or the other likely tempo taken in one click. The recording plays with a
+cursor, alone or with the detected notes on top. "Engrave lead sheet" opens the Score screen.
+Not built: dragging notes, moving a single bar line, the chord lane, the keyboard visualiser
+on this screen, and saving: corrections last only while the recording is open.
+
 ### 7.9 Running time
 
 Saxophone detection should take a few seconds for a five-minute recording. Piano detection
@@ -731,13 +800,13 @@ model is dropped on import, which is acceptable for a viewer and worth stating p
 | Phase | Deliverable | Depends on |
 |-------|-------------|------------|
 | 1 | `muse-theory` and `muse-cli`: chord identification, chord spelling, voicings, rule-based suggestions, with thorough tests. **Done (2026-12-13).** | Nothing |
-| 2 | Tauri app shell with the keyboard visualiser and both chord views. **Done (2026-12-13)**: the Chords screen works against `muse-theory`; Transcribe and Score are placeholders in the navigation. | 1 |
+| 2 | Tauri app shell with the keyboard visualiser and both chord views. **Done (2026-12-13)**: the Chords screen works against `muse-theory`. | 1 |
 | 3 | `muse-audio`: MP3 decoding, playback, sampler, free-running metronome. MP3 decoding is done (2026-12-13), brought forward for phase 6. | 2 |
-| 4 | `muse-score` and the read-only score view with chord symbols; instrument-key selector; metronome looping and cursor; PDF export. | 3 |
-| 5 | `muse-analysis` and the spectrogram view, with playback cursor. | 3 |
+| 4 | `muse-score` and the read-only score view with chord symbols; instrument-key selector; metronome looping and cursor; PDF export. **First version done (2026-12-13)**, ahead of phase 3, so its sound is the web view's. Missing: opening MusicXML files, and PDF export has not been tried in the application. | 3 |
+| 5 | `muse-analysis` and the spectrogram view, with playback cursor. **Done (2026-12-13)** for the pitch axis; the recording plays through the web view. | 3 |
 | 6 | **Note detection from the command line:** alto saxophone pitch tracking and the piano model, each writing a MIDI file. Checked on real MP3s before any interface is built for it. **Alto saxophone done (2026-12-13)**, ahead of phases 2 to 5, and not yet tried on a real recording. The piano model is not started. | 3 |
-| 7 | Beat estimation, quantisation and chord labelling: MP3 in, lead-sheet score out, fully automatic. **Beat estimation and rhythm quantisation done (2026-12-13)**, from the command line and for the alto saxophone, not yet tried on a real recording. Key signature, note spelling, chord labelling and the score itself are not started. | 4, 6 |
-| 8 | Note overlay, beat-grid adjustment and chord lane on the spectrogram view. | 5, 7 |
+| 7 | Beat estimation, quantisation and chord labelling: MP3 in, lead-sheet score out, fully automatic. **Beat estimation and rhythm quantisation done (2026-12-13)**, from the command line and for the alto saxophone, not yet tried on a real recording. Key signature, note spelling and the lead-sheet score were added with phase 4. Chord labelling is not started. | 4, 6 |
+| 8 | Note overlay, beat-grid adjustment and chord lane on the spectrogram view. **Note overlay and beat-grid adjustment done (2026-12-13)**. The chord lane waits for chord labelling, and corrections are not saved. | 5, 7 |
 | 9 | Later candidates: two-staff piano scores, the specialist piano model, statistical chord suggestions, constant-Q transform. | — |
 
 Phases 4, 5 and 6 are independent of each other. Phase 6 is deliberately early and cheap: it

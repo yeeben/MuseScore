@@ -1,0 +1,9 @@
+[package]
+name = "muse-analysis"
+description = "Spectrograms of a recording on a pitch axis, for display."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+rustfft = "6"

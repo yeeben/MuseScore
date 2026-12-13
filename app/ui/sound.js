@@ -11,6 +11,10 @@
  *   note(midi, when, seconds, velocity)
  *   chord([midi…], when, seconds, velocity)
  *   stopAll()                       silence everything already scheduled
+ *   click(when, accented)           a metronome click
+ *   makeRecording(samples, rate)    a recording ready to play, from 16-bit samples
+ *   playRecording(recording, offset, onEnd)
+ *                                   play it from a place; answers { startedAt, stop() }
  *
  * `when` is an audio time from now().
  */
@@ -189,4 +193,78 @@ export function chord(midis, when, seconds, velocity) {
 
 export function stopAll() {
   if (engine) engine.stopAll();
+  for (const click of clicks) {
+    try {
+      click.stop();
+    } catch (error) {
+      // Already finished.
+    }
+  }
+  clicks.clear();
+}
+
+const clicks = new Set();
+
+/** A metronome click at audio time `when`. The first beat of a bar is accented. */
+export function click(when, accented) {
+  if (!live()) return;
+  const start = Math.max(when, context.currentTime);
+  const tone = context.createOscillator();
+  tone.type = 'triangle';
+  tone.frequency.value = accented ? 1760 : 1175;
+  const level = context.createGain();
+  level.gain.setValueAtTime(0, start);
+  level.gain.linearRampToValueAtTime(accented ? 0.5 : 0.32, start + 0.002);
+  level.gain.exponentialRampToValueAtTime(0.0005, start + 0.06);
+  tone.connect(level);
+  level.connect(context.destination);
+  tone.start(start);
+  tone.stop(start + 0.08);
+  clicks.add(tone);
+  tone.onended = () => clicks.delete(tone);
+}
+
+/**
+ * Turns 16-bit samples (one channel) into a sound that playRecording() can play.
+ * Returns null if the web view has no audio.
+ */
+export function makeRecording(samples, sampleRate) {
+  if (!live()) return null;
+  const buffer = context.createBuffer(1, samples.length, sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < samples.length; i++) data[i] = samples[i] / 32768;
+  return buffer;
+}
+
+/**
+ * Plays a recording from `offset` seconds in. Answers with { startedAt, stop() }:
+ * `startedAt` is the audio time (as now() gives) at which `offset` is heard, so the place
+ * in the recording at any moment is offset + now() - startedAt. `onEnd` is called if the
+ * recording runs to its end, not when it is stopped.
+ */
+export function playRecording(buffer, offset, onEnd) {
+  if (!live() || !buffer) return null;
+  const source = context.createBufferSource();
+  source.buffer = buffer;
+  const level = context.createGain();
+  level.gain.value = 0.9;
+  source.connect(level);
+  level.connect(context.destination);
+  const startedAt = context.currentTime + 0.05;
+  let stopped = false;
+  source.onended = () => {
+    if (!stopped && onEnd) onEnd();
+  };
+  source.start(startedAt, Math.max(0, offset));
+  return {
+    startedAt,
+    stop() {
+      stopped = true;
+      try {
+        source.stop();
+      } catch (error) {
+        // Already finished.
+      }
+    },
+  };
 }

@@ -1,7 +1,7 @@
 //! The Tauri commands: what the front end can call with `invoke`.
 //!
-//! Each command hands straight over to a function in [`crate::chords`], which is where the
-//! work and its documentation are. The only thing added here is that an error crosses to the
+//! Each command hands straight over to a function in [`crate::chords`], [`crate::transcribe`]
+//! or [`crate::score`], which is where the work and its documentation are. The only thing added here is that an error crosses to the
 //! front end as its message, a plain sentence the screen can show.
 //!
 //! The front end calls these by name with the arguments as an object, for example
@@ -10,6 +10,13 @@
 use crate::chords::{
     self, BuiltChord, ChordOptions, ChordRef, Identified, NamedChord, PianoKey, Suggested,
 };
+use crate::score::{self, LeadSheet};
+use crate::transcribe::{
+    GridChange, NoteChange, RecordingInfo, Session, SpectrogramInfo, TranscriptionView, Workspace,
+};
+use tauri::ipc::Response;
+use tauri::State;
+use tauri_plugin_dialog::DialogExt;
 
 /// The keys of the on-screen keyboard for a range, `middle` or `full`. See
 /// [`chords::keyboard`].
@@ -56,6 +63,162 @@ pub fn suggest_chords(key: String, progression: Vec<ChordRef>) -> Result<Vec<Sug
     chords::suggest_chords(&key, &progression).map_err(|error| error.to_string())
 }
 
+/// Asks the user to pick an MP3 and answers with its path, or nothing if they cancelled.
+#[tauri::command(async)]
+pub fn choose_recording<R: tauri::Runtime>(app: tauri::AppHandle<R>) -> Option<String> {
+    app.dialog()
+        .file()
+        .set_title("Choose a recording")
+        .add_filter("MP3 recordings", &["mp3"])
+        .blocking_pick_file()
+        .and_then(|file| file.into_path().ok())
+        .map(|path| path.to_string_lossy().into_owned())
+}
+
+/// Opens an MP3 as the recording being transcribed. See [`Session::open`].
+#[tauri::command(async)]
+pub fn open_recording(
+    workspace: State<'_, Workspace>,
+    path: String,
+) -> Result<RecordingInfo, String> {
+    let session = Session::open(std::path::Path::new(&path)).map_err(|error| error.to_string())?;
+    let info = session.info();
+    workspace.replace(session);
+    Ok(info)
+}
+
+/// Finds the notes and the beat of the open recording. See [`Session::find_notes`].
+#[tauri::command(async)]
+pub fn find_notes(workspace: State<'_, Workspace>) -> Result<TranscriptionView, String> {
+    workspace
+        .with(|session| Ok(session.find_notes()))
+        .map_err(|error| error.to_string())
+}
+
+/// Computes the spectrogram of the open recording and answers with its shape. See
+/// [`Session::make_spectrogram`].
+#[tauri::command(async)]
+pub fn make_spectrogram(workspace: State<'_, Workspace>) -> Result<SpectrogramInfo, String> {
+    workspace
+        .with(|session| Ok(session.make_spectrogram()))
+        .map_err(|error| error.to_string())
+}
+
+/// The spectrogram's cells as raw bytes. See [`Session::spectrogram_cells`].
+#[tauri::command(async)]
+pub fn spectrogram_cells(workspace: State<'_, Workspace>) -> Result<Response, String> {
+    workspace
+        .with(|session| session.spectrogram_cells())
+        .map(Response::new)
+        .map_err(|error| error.to_string())
+}
+
+/// The recording's sound as raw 16-bit samples, for playing back. See [`Session::audio`].
+#[tauri::command(async)]
+pub fn recording_audio(workspace: State<'_, Workspace>) -> Result<Response, String> {
+    workspace
+        .with(|session| Ok(session.audio()))
+        .map(Response::new)
+        .map_err(|error| error.to_string())
+}
+
+/// Corrects the notes. See [`Session::edit_notes`].
+#[tauri::command(async)]
+pub fn edit_notes(
+    workspace: State<'_, Workspace>,
+    change: NoteChange,
+) -> Result<TranscriptionView, String> {
+    workspace
+        .with(|session| session.edit_notes(&change))
+        .map_err(|error| error.to_string())
+}
+
+/// Corrects the beat. See [`Session::adjust_grid`].
+#[tauri::command(async)]
+pub fn adjust_grid(
+    workspace: State<'_, Workspace>,
+    change: GridChange,
+) -> Result<TranscriptionView, String> {
+    workspace
+        .with(|session| session.adjust_grid(&change))
+        .map_err(|error| error.to_string())
+}
+
+/// The lead sheet of the open transcription, written for an instrument (`concert`, `alto`,
+/// `tenor`, `bflat` or `baritone`) in a sounding key, or in the key worked out from the notes
+/// when none is given. See [`score::lead_sheet`].
+#[tauri::command(async)]
+pub fn lead_sheet(
+    workspace: State<'_, Workspace>,
+    instrument: String,
+    key: Option<String>,
+) -> Result<LeadSheet, String> {
+    workspace
+        .with(|session| Ok(score::lead_sheet(session, &instrument, key.as_deref())))
+        .map_err(|error| error.to_string())?
+        .map_err(|error| error.to_string())
+}
+
+/// Shows the save dialog for a score file of the given kind (`musicxml` or `midi`). Answers
+/// with the chosen path, or nothing if the dialog was cancelled.
+#[tauri::command(async)]
+pub fn choose_export_path<R: tauri::Runtime>(
+    app: tauri::AppHandle<R>,
+    workspace: State<'_, Workspace>,
+    kind: String,
+) -> Result<Option<String>, String> {
+    let name = workspace
+        .with(|session| Ok(score::export_name(session, &kind)))
+        .map_err(|error| error.to_string())?
+        .map_err(|error| error.to_string())?;
+    let (label, ending) = if kind == "midi" {
+        ("MIDI file", "mid")
+    } else {
+        ("MusicXML score", "musicxml")
+    };
+    Ok(app
+        .dialog()
+        .file()
+        .add_filter(label, &[ending])
+        .set_file_name(name)
+        .blocking_save_file()
+        .and_then(|chosen| chosen.into_path().ok())
+        .map(|path| path.to_string_lossy().into_owned()))
+}
+
+/// Saves the lead sheet to a file and answers with a sentence saying so. See
+/// [`score::export`].
+#[tauri::command(async)]
+pub fn export_score(
+    workspace: State<'_, Workspace>,
+    kind: String,
+    instrument: String,
+    key: Option<String>,
+    path: String,
+) -> Result<String, String> {
+    workspace
+        .with(|session| {
+            Ok(score::export(
+                session,
+                &kind,
+                &instrument,
+                key.as_deref(),
+                std::path::Path::new(&path),
+            ))
+        })
+        .map_err(|error| error.to_string())?
+        .map_err(|error| error.to_string())
+}
+
+/// Opens the system's print dialog for the window, which is also how the score is saved as
+/// a PDF. The screen's print styles leave only the pages of the score.
+#[tauri::command]
+pub fn print_score<R: tauri::Runtime>(window: tauri::WebviewWindow<R>) -> Result<(), String> {
+    window
+        .print()
+        .map_err(|error| format!("The print dialog could not be opened: {error}"))
+}
+
 #[cfg(test)]
 mod tests {
     //! These tests call the commands the way the web view does: by name, with JSON arguments,
@@ -63,32 +226,86 @@ mod tests {
     //! a command missing from the handler, or an argument under a name the front end does not
     //! use.
 
+    use crate::transcribe::{Session, Workspace};
+    use muse_audio::Recording;
+    use muse_transcribe::testing::{jazz_phrase, render, SaxLike};
     use serde_json::{json, Value};
-    use tauri::ipc::{CallbackFn, InvokeBody};
-    use tauri::test::{get_ipc_response, mock_builder, mock_context, noop_assets, INVOKE_KEY};
+    use tauri::ipc::{CallbackFn, InvokeBody, InvokeResponseBody};
+    use tauri::test::{
+        get_ipc_response, mock_builder, mock_context, noop_assets, MockRuntime, INVOKE_KEY,
+    };
     use tauri::webview::InvokeRequest;
-    use tauri::{WebviewUrl, WebviewWindowBuilder};
+    use tauri::{Manager, WebviewUrl, WebviewWindowBuilder};
 
-    /// Calls a command as the front end would and returns what it would receive.
+    /// A running application with one window, as the tests see it.
+    struct TestApp {
+        app: tauri::App<MockRuntime>,
+        window: tauri::WebviewWindow<MockRuntime>,
+    }
+
+    impl TestApp {
+        fn start() -> TestApp {
+            let app = crate::prepare(mock_builder())
+                .build(mock_context(noop_assets()))
+                .expect("the test app should build");
+            let window = WebviewWindowBuilder::new(&app, "main", WebviewUrl::default())
+                .build()
+                .expect("the test window should open");
+            TestApp { app, window }
+        }
+
+        /// The application with the 39-note test phrase open, as if read from an MP3, but
+        /// not yet analysed.
+        fn with_phrase() -> TestApp {
+            let phrase = jazz_phrase();
+            let seconds = phrase.last().map_or(1.0, |note| note.start + note.seconds) + 1.0;
+            let samples = render(&phrase, seconds, &SaxLike::lifelike(44_100));
+            let test = TestApp::start();
+            test.app
+                .state::<Workspace>()
+                .replace(Session::from_recording(
+                    "Test phrase.mp3".to_string(),
+                    Recording {
+                        sample_rate: 44_100,
+                        samples,
+                        channels: 1,
+                    },
+                ));
+            test
+        }
+
+        /// Calls a command as the front end would and returns exactly what comes back.
+        fn call(&self, command: &str, arguments: Value) -> Result<InvokeResponseBody, Value> {
+            let request = InvokeRequest {
+                cmd: command.to_string(),
+                callback: CallbackFn(0),
+                error: CallbackFn(1),
+                url: "tauri://localhost".parse().expect("a valid address"),
+                body: InvokeBody::Json(arguments),
+                headers: Default::default(),
+                invoke_key: INVOKE_KEY.to_string(),
+            };
+            get_ipc_response(&self.window, request)
+        }
+
+        /// Calls a command that answers with JSON.
+        fn invoke(&self, command: &str, arguments: Value) -> Result<Value, Value> {
+            self.call(command, arguments)
+                .map(|body| body.deserialize::<Value>().expect("a JSON answer"))
+        }
+
+        /// Calls a command that answers with raw bytes.
+        fn bytes(&self, command: &str) -> Vec<u8> {
+            match self.call(command, json!({})).expect("the command to work") {
+                InvokeResponseBody::Raw(bytes) => bytes,
+                InvokeResponseBody::Json(text) => panic!("expected bytes, got {text}"),
+            }
+        }
+    }
+
+    /// Calls a command on a fresh application and returns what the front end would receive.
     fn invoke(command: &str, arguments: Value) -> Result<Value, Value> {
-        let app = mock_builder()
-            .invoke_handler(crate::invoke_handler())
-            .build(mock_context(noop_assets()))
-            .expect("the test app should build");
-        let webview = WebviewWindowBuilder::new(&app, "main", WebviewUrl::default())
-            .build()
-            .expect("the test window should open");
-        let request = InvokeRequest {
-            cmd: command.to_string(),
-            callback: CallbackFn(0),
-            error: CallbackFn(1),
-            url: "tauri://localhost".parse().expect("a valid address"),
-            body: InvokeBody::Json(arguments),
-            headers: Default::default(),
-            invoke_key: INVOKE_KEY.to_string(),
-        };
-        get_ipc_response(&webview, request)
-            .map(|body| body.deserialize::<Value>().expect("a JSON answer"))
+        TestApp::start().invoke(command, arguments)
     }
 
     #[test]
@@ -230,5 +447,161 @@ mod tests {
     fn a_missing_argument_is_an_error_not_a_crash() {
         assert!(invoke("suggest_chords", json!({ "key": "C major" })).is_err());
         assert!(invoke("no_such_command", json!({})).is_err());
+    }
+
+    #[test]
+    fn a_recording_is_transcribed_and_corrected_through_the_commands() {
+        let app = TestApp::with_phrase();
+        let found = app.invoke("find_notes", json!({})).unwrap();
+        assert_eq!(found["notes"].as_array().unwrap().len(), 39);
+        assert_eq!(found["summary"], json!("39 notes"));
+        assert_eq!(found["edited"], json!(false));
+        assert_eq!(found["rhythm"]["feel"], json!("swing"));
+        assert_eq!(found["rhythm"]["beats_per_bar"], json!(4));
+        let first = &found["notes"][0];
+        assert!(first["place"].as_str().unwrap().starts_with("Bar 1"));
+
+        let picture = app.invoke("make_spectrogram", json!({})).unwrap();
+        let cells = app.bytes("spectrogram_cells");
+        let columns = picture["columns"].as_u64().unwrap() as usize;
+        let rows = picture["rows"].as_u64().unwrap() as usize;
+        assert_eq!(cells.len(), columns * rows);
+        assert_eq!(picture["keys"].as_array().unwrap().len() * 3, rows);
+        let audio = app.bytes("recording_audio");
+        assert_eq!(audio.len() % 2, 0);
+        assert!(audio.len() > 44_100);
+
+        // The names the front end sends: `change` with a `kind`.
+        let id = first["id"].clone();
+        let raised = app
+            .invoke(
+                "edit_notes",
+                json!({ "change": { "kind": "pitch", "id": id, "semitones": 1 } }),
+            )
+            .unwrap();
+        assert_eq!(
+            raised["notes"][0]["midi"].as_u64().unwrap(),
+            first["midi"].as_u64().unwrap() + 1
+        );
+        assert_eq!(raised["edited"], json!(true));
+        let fewer = app
+            .invoke(
+                "edit_notes",
+                json!({ "change": { "kind": "delete", "id": id } }),
+            )
+            .unwrap();
+        assert_eq!(fewer["notes"].as_array().unwrap().len(), 38);
+        let restored = app
+            .invoke("edit_notes", json!({ "change": { "kind": "restore" } }))
+            .unwrap();
+        assert_eq!(restored["notes"], found["notes"]);
+
+        let waltz = app
+            .invoke(
+                "adjust_grid",
+                json!({ "change": { "kind": "beats_per_bar", "beats": 3 } }),
+            )
+            .unwrap();
+        assert_eq!(waltz["rhythm"]["beats_per_bar"], json!(3));
+        let straight = app
+            .invoke(
+                "adjust_grid",
+                json!({ "change": { "kind": "feel", "feel": "straight" } }),
+            )
+            .unwrap();
+        assert_eq!(straight["rhythm"]["feel"], json!("straight"));
+        assert_eq!(straight["rhythm"]["feel_given"], json!(true));
+
+        let error = app
+            .invoke(
+                "edit_notes",
+                json!({ "change": { "kind": "delete", "id": 9999 } }),
+            )
+            .unwrap_err();
+        assert!(
+            error.as_str().is_some_and(|text| text.ends_with('.')),
+            "{error}"
+        );
+    }
+
+    #[test]
+    fn the_lead_sheet_follows_the_transcription() {
+        let app = TestApp::with_phrase();
+        // Before the notes are found there is nothing to engrave.
+        let error = app
+            .invoke("lead_sheet", json!({ "instrument": "alto" }))
+            .unwrap_err();
+        assert!(error.as_str().is_some_and(|text| !text.is_empty()));
+
+        app.invoke("find_notes", json!({})).unwrap();
+        let sheet = app
+            .invoke("lead_sheet", json!({ "instrument": "alto" }))
+            .unwrap();
+        assert_eq!(sheet["title"], json!("Test phrase"));
+        assert_eq!(sheet["instrument"], json!("alto"));
+        assert_eq!(sheet["notes"].as_array().unwrap().len(), 39);
+        assert_eq!(sheet["key_worked_out"], json!(true));
+        assert!(sheet["musicxml"]
+            .as_str()
+            .unwrap()
+            .contains("<score-partwise"));
+        let note = &sheet["notes"][0];
+        for field in ["beat", "plays_at", "plays_for", "midi", "sounds", "written"] {
+            assert!(!note[field].is_null(), "a note has no '{field}'");
+        }
+
+        let in_f = app
+            .invoke(
+                "lead_sheet",
+                json!({ "instrument": "concert", "key": "F major" }),
+            )
+            .unwrap();
+        assert_eq!(in_f["key"], json!("F major"));
+        assert_eq!(in_f["key_worked_out"], json!(false));
+
+        let folder = std::env::temp_dir().join(format!("muse-command-test-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        let path = folder.join("sheet.mid");
+        let said = app
+            .invoke(
+                "export_score",
+                json!({ "kind": "midi", "instrument": "alto", "path": path }),
+            )
+            .unwrap();
+        assert_eq!(said, json!("Saved sheet.mid"));
+        assert_eq!(&std::fs::read(&path).unwrap()[..4], b"MThd");
+        std::fs::remove_dir_all(&folder).unwrap();
+
+        let error = app
+            .invoke(
+                "export_score",
+                json!({ "kind": "pdf", "instrument": "alto", "path": "nowhere" }),
+            )
+            .unwrap_err();
+        assert!(error
+            .as_str()
+            .unwrap()
+            .contains("'pdf' is not a kind of file"));
+    }
+
+    #[test]
+    fn nothing_works_without_a_recording() {
+        for (command, arguments) in [
+            ("find_notes", json!({})),
+            ("make_spectrogram", json!({})),
+            ("edit_notes", json!({ "change": { "kind": "restore" } })),
+            ("adjust_grid", json!({ "change": { "kind": "reset" } })),
+            ("lead_sheet", json!({ "instrument": "alto" })),
+        ] {
+            let error = invoke(command, arguments).unwrap_err();
+            assert!(
+                error
+                    .as_str()
+                    .is_some_and(|text| text.contains("recording")),
+                "{command}: {error}"
+            );
+        }
+        let error = invoke("open_recording", json!({ "path": "/no/such/file.mp3" })).unwrap_err();
+        assert!(error.as_str().is_some_and(|text| !text.is_empty()));
     }
 }

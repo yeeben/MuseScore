@@ -38,5 +38,6 @@ pub use midi::{midi_file, score_midi_file};
 pub use notes::{estimate_tuning, find_notes, DetectedNote, NoteSettings, Transcription};
 pub use pitch::{track_pitch, PitchFrame, PitchSettings, PitchTrack};
 pub use rhythm::{
-    find_rhythm, value_name, written_values, Feel, Placed, Rhythm, RhythmSettings, TICKS_PER_BEAT,
+    beat_label, find_rhythm, value_label, value_name, written_values, Feel, Placed, Rhythm,
+    RhythmSettings, TICKS_PER_BEAT,
 };

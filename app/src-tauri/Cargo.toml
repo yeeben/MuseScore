@@ -17,9 +17,14 @@ path = "src/main.rs"
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
+muse-analysis = { path = "../../crates/muse-analysis" }
+muse-audio = { path = "../../crates/muse-audio" }
+muse-score = { path = "../../crates/muse-score" }
 muse-theory = { path = "../../crates/muse-theory" }
+muse-transcribe = { path = "../../crates/muse-transcribe" }
 serde = { version = "1", features = ["derive"] }
 tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
 
 [dev-dependencies]
 serde_json = "1"

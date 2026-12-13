@@ -6,6 +6,8 @@ resolver = "3"
 members = [
     "crates/muse-theory",
     "crates/muse-audio",
+    "crates/muse-analysis",
+    "crates/muse-score",
     "crates/muse-transcribe",
     "crates/muse-cli",
     "app/src-tauri",
@@ -19,6 +21,9 @@ rust-version = "1.87"
 # Pitch tracking and MP3 decoding are far too slow unoptimised, so these are optimised even in
 # development and test builds.
 [profile.dev.package.muse-transcribe]
+opt-level = 3
+
+[profile.dev.package.muse-analysis]
 opt-level = 3
 
 [profile.dev.package."*"]

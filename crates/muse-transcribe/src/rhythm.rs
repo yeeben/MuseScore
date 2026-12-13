@@ -465,6 +465,23 @@ pub fn value_name(ticks: u32) -> Option<&'static str> {
     })
 }
 
+/// Where in the bar a note starts, counting beats from 1: `2.5` is half-way through beat 2.
+pub fn beat_label(ticks_into_bar: u32) -> String {
+    let beat = 1.0 + f64::from(ticks_into_bar) / f64::from(TICKS_PER_BEAT);
+    let text = format!("{beat:.2}");
+    text.trim_end_matches('0').trim_end_matches('.').to_string()
+}
+
+/// A note's length in words: one note value, or several tied together, such as
+/// `half + eighth`.
+pub fn value_label(placed: Placed, beats_per_bar: u32) -> String {
+    written_values(placed.tick, placed.ticks, beats_per_bar)
+        .into_iter()
+        .map(|ticks| value_name(ticks).unwrap_or("shorter"))
+        .collect::<Vec<_>>()
+        .join(" + ")
+}
+
 /// Splits a length into the note values it would be written as, tied together.
 ///
 /// A length that crosses a bar line is split there. Within a bar, a length with a name of its
@@ -788,6 +805,19 @@ mod tests {
         let rhythm = find_rhythm(&detected(&phrase, 0.0, 0.0), &with_downbeat(&phrase)).unwrap();
         // Beat 3 of bar 2 is six beats in: three seconds after bar 1 starts.
         assert!((rhythm.time_of(72) - (phrase.first_beat + 3.0)).abs() < 0.03);
+    }
+
+    #[test]
+    fn beats_and_values_are_labelled() {
+        assert_eq!(beat_label(0), "1");
+        assert_eq!(beat_label(18), "2.5");
+        assert_eq!(beat_label(28), "3.33");
+        assert_eq!(beat_label(45), "4.75");
+        let label = |tick, ticks| value_label(Placed { tick, ticks }, 4);
+        assert_eq!(label(0, 12), "quarter");
+        assert_eq!(label(24, 30), "half + eighth");
+        assert_eq!(label(36, 24), "quarter + quarter");
+        assert_eq!(label(0, 2), "shorter");
     }
 
     #[test]

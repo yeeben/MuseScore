@@ -36,3 +36,45 @@ export const theory = {
   /** Chords that could come next, with the reason for each. */
   suggestChords: (key, progression) => invoke('suggest_chords', { key, progression }),
 };
+
+/*
+ * The Transcribe screen. One recording is open at a time, and Rust keeps it: these calls
+ * act on whichever was opened last. Corrections answer with the whole transcription as it
+ * now stands.
+ */
+export const transcribe = {
+  /** Shows the file dialog. Answers with the chosen path, or null if it was cancelled. */
+  chooseRecording: () => invoke('choose_recording'),
+  /** Opens an MP3. Answers with its name, length and sample rate. */
+  openRecording: (path) => invoke('open_recording', { path }),
+  /** Finds the notes and the beat. */
+  findNotes: () => invoke('find_notes'),
+  /** Computes the spectrogram and answers with its shape and the notes of its rows. */
+  makeSpectrogram: () => invoke('make_spectrogram'),
+  /** The spectrogram's cells: an ArrayBuffer, column after column, lowest row first. */
+  spectrogramCells: () => invoke('spectrogram_cells'),
+  /** The sound: an ArrayBuffer of 16-bit samples, one channel. */
+  recordingAudio: () => invoke('recording_audio'),
+  /** Corrects the notes, for example { kind: 'delete', id: 3 }. */
+  editNotes: (change) => invoke('edit_notes', { change }),
+  /** Corrects the beat, for example { kind: 'tempo', bpm: 132 }. */
+  adjustGrid: (change) => invoke('adjust_grid', { change }),
+};
+
+/*
+ * The Score screen. The lead sheet is engraved afresh from the open transcription each time
+ * it is asked for, so it always matches what the Transcribe screen shows.
+ */
+export const score = {
+  /**
+   * The lead sheet written for an instrument ('concert', 'alto', 'tenor', 'bflat' or
+   * 'baritone'). `key` is the sounding key, or null to have it worked out from the notes.
+   */
+  leadSheet: (instrument, key) => invoke('lead_sheet', { instrument, key }),
+  /** Shows the save dialog for 'musicxml' or 'midi'. Answers with a path or null. */
+  chooseExportPath: (kind) => invoke('choose_export_path', { kind }),
+  /** Saves the lead sheet to a file and answers with a sentence saying so. */
+  exportScore: (kind, instrument, key, path) => invoke('export_score', { kind, instrument, key, path }),
+  /** Opens the system's print dialog, which also saves a PDF. */
+  print: () => invoke('print_score'),
+};

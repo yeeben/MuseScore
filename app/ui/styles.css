@@ -497,3 +497,321 @@ code {
 .suggestion .numeral {
   font-size: 14px;
 }
+
+/* Shared by the Transcribe and Score screens. */
+
+.spacer {
+  flex: 1;
+}
+
+h2.large {
+  color: var(--text);
+  font-size: 18px;
+}
+
+.check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+}
+
+.check input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--amber);
+}
+
+.button.danger {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+.stepper {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.stepper .value {
+  min-width: 64px;
+  text-align: center;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.position {
+  min-width: 64px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.sounding {
+  display: inline-block;
+  min-width: 36px;
+  color: var(--amber-bright);
+}
+
+/* Transcribe screen. */
+
+.choose {
+  max-width: 640px;
+  gap: 16px;
+}
+
+.steps {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.step {
+  display: flex;
+  gap: 10px;
+  color: var(--muted);
+}
+
+.step.done {
+  color: var(--text);
+}
+
+.step .mark {
+  width: 18px;
+  color: var(--amber);
+}
+
+.spectro {
+  display: flex;
+  height: 440px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  overflow: hidden;
+  background: #000004;
+}
+
+.spectro-keys {
+  flex: 0 0 52px;
+  width: 52px;
+  height: 100%;
+}
+
+.spectro-plot {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.spectro-plot:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: -2px;
+}
+
+.spectro-plot canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.readout {
+  min-height: 20px;
+  font-variant-numeric: tabular-nums;
+}
+
+.grid-controls {
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  gap: 8px 18px;
+}
+
+/* Score screen. */
+
+.score-review {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.position.wide,
+.stepper .value.wide {
+  min-width: 124px;
+}
+
+.beat-dots {
+  display: inline-flex;
+  gap: 6px;
+}
+
+.beat-dots span {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--raised);
+  border: 1px solid var(--line);
+}
+
+.beat-dots span.on {
+  background: var(--blue);
+  border-color: var(--blue);
+}
+
+.beat-dots span.on.first {
+  background: var(--amber);
+  border-color: var(--amber);
+}
+
+input.number,
+select {
+  min-height: 32px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--raised);
+  color: var(--text);
+  font: inherit;
+}
+
+input.number {
+  width: 64px;
+}
+
+.sounding.written {
+  color: var(--blue);
+}
+
+/* The lead sheet is paper: black on white whatever the rest of the app looks like. */
+.sheet {
+  max-height: 70vh;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #3a3d44;
+  padding: 16px;
+}
+
+.sheet-note {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--text);
+}
+
+.sheet-pages {
+  --zoom: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+}
+
+.sheet-page {
+  width: calc(820px * var(--zoom));
+  max-width: none;
+  background: #ffffff;
+  color: #000000;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
+}
+
+.sheet-page svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+/*
+ * Verovio's own rules for the pages it draws. It sends them inside each page, where the
+ * content security policy refuses them, so score.js removes them and they live here.
+ */
+.sheet-page g.ending,
+.sheet-page g.fing,
+.sheet-page g.reh,
+.sheet-page g.tempo {
+  font-weight: bold;
+}
+
+.sheet-page g.dir,
+.sheet-page g.dynam,
+.sheet-page g.mNum {
+  font-style: italic;
+}
+
+.sheet-page g.label {
+  font-weight: normal;
+}
+
+.sheet-page ellipse,
+.sheet-page path,
+.sheet-page polygon,
+.sheet-page polyline,
+.sheet-page rect {
+  stroke: currentColor;
+}
+
+.sheet-page g.placeholder {
+  visibility: hidden;
+}
+
+.sheet-page g.measure {
+  cursor: pointer;
+}
+
+.sheet-page g.note.playing,
+.sheet-page g.note.playing * {
+  fill: #d9480f;
+  stroke: #d9480f;
+}
+
+.sheet-page g.measure.looped > g.staff > path {
+  stroke: #1c7ed6;
+}
+
+@media print {
+  @page {
+    margin: 0;
+  }
+
+  html,
+  body,
+  .app,
+  .view,
+  .score-review,
+  .sheet {
+    display: block !important;
+    height: auto !important;
+    max-height: none !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    background: #ffffff !important;
+  }
+
+  .nav,
+  .view:not(#view-score),
+  #view-score > :not(.score-review),
+  .score-review > :not(.sheet),
+  .sheet-note {
+    display: none !important;
+  }
+
+  .sheet-pages {
+    display: block;
+  }
+
+  .sheet-page {
+    width: 100% !important;
+    box-shadow: none;
+    break-after: page;
+  }
+
+  .sheet-page g.note.playing,
+  .sheet-page g.note.playing * {
+    fill: #000000;
+    stroke: #000000;
+  }
+}

@@ -5,7 +5,7 @@ use std::path::Path;
 use muse_theory::{Instrument, Pitch};
 use muse_transcribe::midi::ALTO_SAX_PROGRAM;
 use muse_transcribe::{
-    find_notes, find_rhythm, midi_file, score_midi_file, track_pitch, value_name, written_values,
+    beat_label, find_notes, find_rhythm, midi_file, score_midi_file, track_pitch, value_label,
     DetectedNote, Feel, NoteSettings, PitchSettings, PitchTrack, Placed, Rhythm, RhythmSettings,
     Transcription, TICKS_PER_BEAT,
 };
@@ -283,22 +283,6 @@ fn written(pitch: Pitch) -> String {
 /// A tempo as a whole number of beats a minute.
 fn bpm(tempo: f64) -> String {
     format!("{:.0}", tempo)
-}
-
-/// Where in the bar a note starts, counting beats from 1: `2.5` is half-way through beat 2.
-fn beat_label(ticks_into_bar: u32) -> String {
-    let beat = 1.0 + f64::from(ticks_into_bar) / f64::from(TICKS_PER_BEAT);
-    let text = format!("{beat:.2}");
-    text.trim_end_matches('0').trim_end_matches('.').to_string()
-}
-
-/// A note's length in words: one note value, or several tied together.
-fn value_label(placed: Placed, beats_per_bar: u32) -> String {
-    written_values(placed.tick, placed.ticks, beats_per_bar)
-        .into_iter()
-        .map(|ticks| value_name(ticks).unwrap_or("shorter"))
-        .collect::<Vec<_>>()
-        .join(" + ")
 }
 
 /// The lines of the summary that describe the beat.
@@ -657,19 +641,6 @@ mod tests {
             ],
         };
         (found, rhythm)
-    }
-
-    #[test]
-    fn beats_and_values_are_labelled() {
-        assert_eq!(beat_label(0), "1");
-        assert_eq!(beat_label(18), "2.5");
-        assert_eq!(beat_label(28), "3.33");
-        assert_eq!(beat_label(45), "4.75");
-        let label = |tick, ticks| value_label(Placed { tick, ticks }, 4);
-        assert_eq!(label(0, 12), "quarter");
-        assert_eq!(label(24, 30), "half + eighth");
-        assert_eq!(label(36, 24), "quarter + quarter");
-        assert_eq!(label(0, 2), "shorter");
     }
 
     #[test]

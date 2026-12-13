@@ -2,14 +2,20 @@
 //!
 //! The window is a web view showing the files in `app/ui`. Those files draw the screens and
 //! forward input; they hold no music logic. Everything they show comes from the commands in
-//! [`commands`], which in turn call the plain functions in [`chords`].
+//! [`commands`], which in turn call the plain functions in [`chords`], [`transcribe`] and
+//! [`score`].
 //!
-//! So far the application has one working screen, Chords: the piano keyboard visualiser,
-//! chord identification, the chord builder, a progression and next-chord suggestions.
-//! Transcribe and Score are placeholders in the navigation.
+//! Chords is the piano keyboard visualiser, chord identification, the chord builder, a
+//! progression and next-chord suggestions. Transcribe opens an MP3 of an alto saxophone,
+//! shows it as a spectrogram, finds its notes and its beat, and lets both be corrected; its
+//! work is in [`transcribe`]. Score engraves the corrected notes as a lead sheet for the chosen
+//! instrument, plays it with a metronome and saves it as MusicXML, MIDI or PDF; its work is
+//! in [`score`].
 
 pub mod chords;
 pub mod commands;
+pub mod score;
+pub mod transcribe;
 
 /// The handler that answers every command the front end can call.
 ///
@@ -24,7 +30,27 @@ pub fn invoke_handler<R: tauri::Runtime>(
         commands::build_chord,
         commands::roman_numerals,
         commands::suggest_chords,
+        commands::choose_recording,
+        commands::open_recording,
+        commands::find_notes,
+        commands::make_spectrogram,
+        commands::spectrogram_cells,
+        commands::recording_audio,
+        commands::edit_notes,
+        commands::adjust_grid,
+        commands::lead_sheet,
+        commands::choose_export_path,
+        commands::export_score,
+        commands::print_score,
     ]
+}
+
+/// Adds to a Tauri builder everything the commands need: the handler itself and the place
+/// where the open recording is kept. The real application and the tests both start here.
+pub fn prepare<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> {
+    builder
+        .manage(transcribe::Workspace::default())
+        .invoke_handler(invoke_handler())
 }
 
 /// Opens the application window and runs until it is closed.
@@ -33,8 +59,8 @@ pub fn invoke_handler<R: tauri::Runtime>(
 ///
 /// Panics if the window cannot be created, for example when the system has no web view.
 pub fn run() {
-    tauri::Builder::default()
-        .invoke_handler(invoke_handler())
+    prepare(tauri::Builder::default())
+        .plugin(tauri_plugin_dialog::init())
         .run(tauri::generate_context!())
         .expect("Muse could not start");
 }
