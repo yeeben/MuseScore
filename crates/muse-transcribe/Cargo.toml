@@ -1,0 +1,9 @@
+[package]
+name = "muse-transcribe"
+description = "Finds the notes in a recording of one instrument: pitch tracking and note segmentation."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+muse-theory = { path = "../muse-theory" }

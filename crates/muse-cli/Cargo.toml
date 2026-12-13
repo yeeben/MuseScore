@@ -1,0 +1,15 @@
+[package]
+name = "muse-cli"
+description = "Command-line front end for trying the Muse crates without the application."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[[bin]]
+name = "muse"
+path = "src/main.rs"
+
+[dependencies]
+muse-audio = { path = "../muse-audio" }
+muse-theory = { path = "../muse-theory" }
+muse-transcribe = { path = "../muse-transcribe" }

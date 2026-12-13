@@ -4,6 +4,7 @@
     <meta charset="utf-8">
     <title>Transcribe</title>
     <script src="./support.js"></script>
+    <script src="./sound.js"></script>
   </head>
   <body>
     <x-dc>
@@ -78,6 +79,7 @@
                     <button onClick="{{ modeAdd }}" aria-pressed="{{ isAdd }}" style="min-height: 36px; padding: 0 12px; border: 0; border-radius: 7px; background: {{ addBg }}; color: #E8EAED">Add notes</button>
                   </div>
                   <label style="display: flex; align-items: center; gap: 8px; min-height: 44px"><input type="checkbox" checked="{{ hideLow }}" onChange="{{ toggleHide }}" style="width: 18px; height: 18px; accent-color: #F2A33A"> Hide low-confidence notes</label>
+                  <label style="display: flex; align-items: center; gap: 8px; min-height: 44px"><input type="checkbox" checked="{{ listen }}" onChange="{{ toggleListen }}" style="width: 18px; height: 18px; accent-color: #F2A33A"> Play detected notes</label>
                 </div>
                 <div style="display: flex">
                   <div style="width: 44px; flex: none; align-self: center; font-size: 11px; color: #A3A9B5">Chords</div>
@@ -173,7 +175,7 @@
       class Component extends DCLogic {
         state = this.restore();
         restore() {
-          const fresh = { stage: 'empty', step: 0, file: 'blues_take2.mp3', inst: 'sax', t: 0, playing: false, hideLow: false, shift: 0, bpm: 96, mode: 'select', sel: null, hover: null, deleted: {}, edits: {}, added: [], chords: [0, 0, 0, 0, 0, 0, 0, 0], typed: {}, chart: '' };
+          const fresh = { stage: 'empty', step: 0, file: 'blues_take2.mp3', inst: 'sax', t: 0, playing: false, hideLow: false, shift: 0, bpm: 96, mode: 'select', sel: null, hover: null, listen: true, deleted: {}, edits: {}, added: [], chords: [0, 0, 0, 0, 0, 0, 0, 0], typed: {}, chart: '' };
           try {
             const saved = JSON.parse(localStorage.getItem('muse.transcribe'));
             if (saved && saved.stage === 'review') ['stage', 'file', 'inst', 'hideLow', 'shift', 'bpm', 'deleted', 'edits', 'added', 'chords', 'typed'].forEach((key) => { if (saved[key] !== undefined) fresh[key] = saved[key]; });
@@ -207,15 +209,43 @@
               else this.setState({ step: n });
             }, 650);
         }
-        stop() { clearInterval(this.timer); this.timer = null; }
+        notesNow() {
+          const s = this.state;
+          return this.base().concat(s.added).map((n) => {
+              const e = s.edits[n.id] || { dm: 0, dd: 0 };
+              return Object.assign({}, n, { midi: Math.max(45, Math.min(86, n.midi + e.dm)), dur: Math.max(0.25, n.dur + e.dd) });
+          });
+        }
+        now() { return window.MuseSound ? window.MuseSound.now() : performance.now() / 1000; }
+        hear(midi) {
+          if (window.MuseSound && this.state.listen) window.MuseSound.note(this.state.inst, midi, this.now(), 0.45, 0.8);
+        }
+        stop() { clearInterval(this.timer); this.timer = null; if (window.MuseSound) window.MuseSound.stopAll(); }
+        play(from) {
+          this.stop();
+          this.aB = from;
+          this.aT = this.now() + 0.06;
+          this.schedB = from;
+          this.setState({ playing: true, t: from });
+          this.timer = setInterval(() => this.tick(), 30);
+        }
+        tick() {
+          const RATE = 96 / 60, s = this.state, now = this.now();
+          const t = this.aB + (now - this.aT) * RATE;
+          if (t >= 32) { this.stop(); this.setState({ t: 0, playing: false }); return; }
+          const ahead = Math.min(32, t + 0.15 * RATE), sound = window.MuseSound;
+          if (sound && s.listen) {
+            this.notesNow().forEach((n) => {
+                if (s.deleted[n.id] || (s.hideLow && n.conf < 0.5) || n.start < this.schedB - 1e-6 || n.start >= ahead) return;
+                sound.note(s.inst, n.midi, this.aT + (n.start - this.aB) / RATE, n.dur / RATE * 0.92, n.conf < 0.5 ? 0.4 : n.kind === 'lh' ? 0.6 : 0.8);
+            });
+          }
+          this.schedB = ahead;
+          this.setState({ t: Math.max(t, this.aB) });
+        }
         togglePlay() {
-          if (this.timer) { this.stop(); this.setState({ playing: false }); return; }
-          this.setState({ playing: true });
-          this.timer = setInterval(() => {
-              const t = this.state.t + 96 / 60 * 0.05;
-              if (t >= 32) { this.stop(); this.setState({ t: 0, playing: false }); }
-              else this.setState({ t: t });
-            }, 50);
+          if (this.timer) { this.stop(); this.setState({ playing: false }); }
+          else this.play(this.state.t);
         }
         renderVals() {
           const s = this.state, TOP = 86, BOT = 45, RH = 9;
@@ -226,7 +256,7 @@
           const k = 96 / s.bpm;
           const where = (b) => { const g = (b - s.shift) / k + 0.0001; return g < 0 ? 'Before bar 1' : 'Bar ' + (Math.floor(g / 4) + 1) + ', beat ' + (Math.floor(g % 4) + 1); };
           const base = this.base();
-          const all = base.concat(s.added).map((n) => { const e = s.edits[n.id] || { dm: 0, dd: 0 }; return Object.assign({}, n, { midi: Math.max(BOT, Math.min(TOP, n.midi + e.dm)), dur: Math.max(0.25, n.dur + e.dd) }); });
+          const all = this.notesNow();
           const started = s.playing || s.t > 0;
           const snd = started ? all.filter((n) => !s.deleted[n.id] && n.kind !== 'ghost' && n.start <= s.t && s.t < n.start + n.dur) : [];
           const lit = {};
@@ -249,7 +279,7 @@
                 border: on ? '2px solid #FFFFFF' : low ? '1px dashed #9BE3F2' : '2px solid #5CC8E0',
                 bg: on ? '#F2A33A' : low ? 'transparent' : 'rgba(92,200,224,0.3)',
                 aria: name(n.midi) + ', ' + where(n.start),
-                pick: (e) => { e.stopPropagation(); this.setState({ sel: { k: 'n', id: n.id } }); }
+                pick: (e) => { e.stopPropagation(); if (!s.playing) this.hear(n.midi); this.setState({ sel: { k: 'n', id: n.id } }); }
               };
           });
           const selBarI = s.sel && s.sel.k === 'b' ? s.sel.i : -1;
@@ -272,7 +302,7 @@
             title: 'Bar ' + (selBarI + 1) + ' chord',
             alts: alts[selBarI].map((a, j) => { const on = !s.typed[selBarI] && s.chords[selBarI] === j; return { name: a, rank: j === 0 ? 'Best fit' : j === 1 ? 'Second' : 'Third', on: on, line: on ? '#F2A33A' : '#323742', pick: () => { const c = s.chords.slice(), ty = Object.assign({}, s.typed); c[selBarI] = j; delete ty[selBarI]; this.setState({ chords: c, typed: ty }); } }; })
           } : { title: '', alts: [] };
-          const edit = (dm, dd) => () => { const ed = Object.assign({}, s.edits), e = Object.assign({ dm: 0, dd: 0 }, ed[selId]); e.dm += dm; e.dd += dd; ed[selId] = e; this.setState({ edits: ed }); };
+          const edit = (dm, dd) => () => { const ed = Object.assign({}, s.edits), e = Object.assign({ dm: 0, dd: 0 }, ed[selId]); e.dm += dm; e.dd += dd; ed[selId] = e; if (dm && cur && !s.playing) this.hear(Math.max(BOT, Math.min(TOP, cur.midi + dm))); this.setState({ edits: ed }); };
           const at = (e) => { const r = e.currentTarget.getBoundingClientRect(); return { b: Math.max(0, Math.min(31.99, (e.clientX - r.left) / r.width * 32)), m: Math.max(BOT, Math.min(TOP, TOP - Math.floor((e.clientY - r.top) / RH))) }; };
           const top = snd.sort((a, b) => b.midi - a.midi)[0];
           const on = { bg: '#F2A33A', fg: '#14161A' }, off = { bg: 'transparent', fg: '#E8EAED' };
@@ -297,11 +327,11 @@
             setPiano: () => this.setState({ inst: 'piano', sel: null }), setSax: () => this.setState({ inst: 'sax', sel: null }),
             pickFile: (e) => { const f = e.target.files && e.target.files[0]; if (f) this.begin(f.name); }, useSample: () => this.begin('blues_take2.mp3'),
             changeFile: () => { this.stop(); this.setState({ stage: 'empty', playing: false, t: 0, sel: null }); },
-            togglePlay: () => this.togglePlay(), toggleHide: () => this.setState({ hideLow: !s.hideLow }),
+            togglePlay: () => this.togglePlay(), toggleHide: () => this.setState({ hideLow: !s.hideLow }), listen: s.listen, toggleListen: () => { if (s.listen && window.MuseSound) window.MuseSound.stopAll(); this.setState({ listen: !s.listen }); },
             modeSelect: () => this.setState({ mode: 'select' }), modeAdd: () => this.setState({ mode: 'add' }),
             plotMove: (e) => { const h = at(e); if (!s.hover || s.hover.m !== h.m || Math.abs(s.hover.b - h.b) > 0.08) this.setState({ hover: h }); },
             plotLeave: () => this.setState({ hover: null }),
-            plotClick: (e) => { const h = at(e); if (s.mode === 'add') { const id = 'a' + Date.now(); this.setState({ added: s.added.concat([{ id: id, start: Math.floor(h.b * 2) / 2, dur: 1, midi: h.m, conf: 1, kind: 'added' }]), sel: { k: 'n', id: id } }); } else this.setState({ t: h.b, sel: null }); },
+            plotClick: (e) => { const h = at(e); if (s.mode === 'add') { const id = 'a' + Date.now(); if (!s.playing) this.hear(h.m); this.setState({ added: s.added.concat([{ id: id, start: Math.floor(h.b * 2) / 2, dur: 1, midi: h.m, conf: 1, kind: 'added' }]), sel: { k: 'n', id: id } }); } else if (s.playing) { this.setState({ sel: null }); this.play(h.b); } else this.setState({ t: h.b, sel: null }); },
             tempoDown: () => this.setState({ bpm: Math.max(72, s.bpm - 2) }), tempoUp: () => this.setState({ bpm: Math.min(120, s.bpm + 2) }),
             gridEarlier: () => this.setState({ shift: Math.max(-1, s.shift - 0.25) }), gridLater: () => this.setState({ shift: Math.min(1, s.shift + 0.25) }),
             pitchDown: edit(-1, 0), pitchUp: edit(1, 0), shorter: edit(0, -0.5), longer: edit(0, 0.5),

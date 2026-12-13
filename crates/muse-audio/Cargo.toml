@@ -1,0 +1,9 @@
+[package]
+name = "muse-audio"
+description = "Reads an MP3 recording into plain samples for analysis."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+symphonia = { version = "0.6.1", default-features = false, features = ["mp3", "id3v2"] }

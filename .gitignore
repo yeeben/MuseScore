@@ -1,1 +1,7 @@
 .DS_Store
+
+# Recordings stay on this machine
+*.mp3
+
+# Rust build output
+/target/

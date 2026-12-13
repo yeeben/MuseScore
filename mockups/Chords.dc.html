@@ -4,6 +4,7 @@
     <meta charset="utf-8">
     <title>Chords</title>
     <script src="./support.js"></script>
+    <script src="./sound.js"></script>
   </head>
   <body>
     <x-dc>
@@ -14,6 +15,7 @@
           body{margin:0}
           *{box-sizing:border-box}
           button{font:inherit;cursor:pointer}
+          button:disabled{opacity:0.4;cursor:not-allowed}
           a{color:#F2A33A}a:hover{color:#FFC46B}
         </style>
       </helmet>
@@ -29,8 +31,8 @@
             <h1 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 28px; font-weight: 600">Chords</h1>
             <div role="group" aria-label="Key" style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 4px; border-radius: 10px; background: #1C1F25; border: 1px solid #323742">
               <span style="padding: 0 8px; color: #A3A9B5">Key</span>
-              <sc-for list="{{ keyPills }}" as="k" hint-placeholder-count="5">
-                <button onClick="{{ k.pick }}" aria-pressed="{{ k.on }}" style="min-width: 44px; min-height: 44px; padding: 0 10px; border: 0; border-radius: 7px; background: {{ k.bg }}; color: {{ k.fg }}; font-weight: 500">{{ k.label }}</button>
+              <sc-for list="{{ keyPills }}" as="k" hint-placeholder-count="12">
+                <button onClick="{{ k.pick }}" aria-pressed="{{ k.on }}" style="min-width: 44px; min-height: 44px; padding: 0 8px; border: 0; border-radius: 7px; background: {{ k.bg }}; color: {{ k.fg }}; font-weight: 500">{{ k.label }}</button>
               </sc-for>
               <span style="padding: 0 8px; color: #A3A9B5">major</span>
             </div>
@@ -39,8 +41,9 @@
             <div style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 16px">
               <section aria-label="Chord identification" style="background: #1C1F25; border: 1px solid #323742; border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 12px">
                 <div style="display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 20px">
-                  <div aria-live="polite" style="font-family: Inter, MuseAcc, sans-serif; font-size: 56px; font-weight: 600; line-height: 1; min-height: 56px">{{ best }}</div>
-                  <div style="color: #A3A9B5">{{ altLine }}</div>
+                  <div aria-live="polite" style="font-size: 56px; font-weight: 600; line-height: 1; min-height: 56px">{{ best }}</div>
+                  <div style="color: #5CC8E0; font-size: 20px; font-weight: 600">{{ roman }}</div>
+                  <div style="flex: 1 1 260px; color: #A3A9B5">{{ altLine }}</div>
                 </div>
                 <div style="display: flex; flex-wrap: wrap; gap: 6px; min-height: 30px">
                   <sc-for list="{{ tones }}" as="t" hint-placeholder-count="4">
@@ -58,9 +61,10 @@
                   </div>
                 </div>
                 <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px">
-                  <button onClick="{{ addCurrent }}" style="min-height: 44px; padding: 0 16px; border: 0; border-radius: 8px; background: #F2A33A; color: #14161A; font-weight: 600">Add to progression</button>
+                  <button onClick="{{ playKeys }}" style="min-height: 44px; min-width: 84px; padding: 0 16px; border: 0; border-radius: 8px; background: #F2A33A; color: #14161A; font-weight: 600">Play</button>
+                  <button onClick="{{ addCurrent }}" style="min-height: 44px; padding: 0 16px; border: 1px solid #323742; border-radius: 8px; background: #262A32; color: #E8EAED; font-weight: 600">Add to progression</button>
                   <button onClick="{{ clearKeys }}" style="min-height: 44px; padding: 0 16px; border: 1px solid #323742; border-radius: 8px; background: #262A32; color: #E8EAED">Clear keys</button>
-                  <span style="color: #A3A9B5">Click keys to toggle notes. The name updates as you go.</span>
+                  <span style="color: #A3A9B5">{{ keyHint }}</span>
                 </div>
               </section>
               <section aria-label="Build a chord" style="background: #1C1F25; border: 1px solid #323742; border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 10px">
@@ -71,29 +75,40 @@
                   </sc-for>
                 </div>
                 <div role="group" aria-label="Quality" style="display: flex; flex-wrap: wrap; gap: 6px">
-                  <sc-for list="{{ quals }}" as="q" hint-placeholder-count="9">
+                  <sc-for list="{{ quals }}" as="q" hint-placeholder-count="16">
                     <button onClick="{{ q.pick }}" aria-pressed="{{ q.on }}" style="min-width: 44px; min-height: 44px; padding: 0 12px; border: 1px solid {{ q.line }}; border-radius: 8px; background: #262A32; color: {{ q.fg }}; font-weight: 500">{{ q.label }}</button>
                   </sc-for>
                 </div>
-                <div role="group" aria-label="Inversion" style="display: flex; flex-wrap: wrap; gap: 6px">
-                  <sc-for list="{{ invs }}" as="v" hint-placeholder-count="3">
-                    <button onClick="{{ v.pick }}" aria-pressed="{{ v.on }}" style="min-height: 44px; padding: 0 12px; border: 1px solid {{ v.line }}; border-radius: 8px; background: #262A32; color: {{ v.fg }}; font-weight: 500">{{ v.label }}</button>
+                <div role="group" aria-label="Voicing" style="display: flex; flex-wrap: wrap; gap: 6px">
+                  <sc-for list="{{ voicings }}" as="v" hint-placeholder-count="8">
+                    <button onClick="{{ v.pick }}" aria-pressed="{{ v.on }}" disabled="{{ v.off }}" style="min-height: 44px; padding: 0 12px; border: 1px solid {{ v.line }}; border-radius: 8px; background: #262A32; color: {{ v.fg }}; font-weight: 500">{{ v.label }}</button>
                   </sc-for>
                 </div>
+                <p style="margin: 0; color: #A3A9B5">{{ voicingNote }}</p>
               </section>
             </div>
-            <aside style="flex: 1 1 300px; display: flex; flex-direction: column; gap: 16px">
+            <aside style="flex: 1 1 320px; display: flex; flex-direction: column; gap: 16px">
               <section aria-label="Progression" style="background: #1C1F25; border: 1px solid #323742; border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 10px">
-                <div style="display: flex; justify-content: space-between; align-items: center">
-                  <h2 style="margin: 0; font-size: 13px; font-weight: 600; color: #A3A9B5">Progression</h2>
-                  <button onClick="{{ clearProg }}" style="min-height: 44px; padding: 0 12px; border: 0; background: transparent; color: #A3A9B5">Clear</button>
-                </div>
+                <h2 style="margin: 0; font-size: 13px; font-weight: 600; color: #A3A9B5">Progression</h2>
                 <sc-if value="{{ progEmpty }}" hint-placeholder-val="{{ true }}">
-                  <p style="margin: 0; color: #A3A9B5">Nothing yet. Add the chord on the keyboard, or pick a suggestion below.</p>
+                  <p style="margin: 0; color: #A3A9B5">Nothing yet. Add the chord on the keyboard, pick a suggestion, or start from a common pattern.</p>
                 </sc-if>
                 <div style="display: flex; flex-wrap: wrap; gap: 6px">
                   <sc-for list="{{ prog }}" as="p" hint-placeholder-count="0">
-                    <button onClick="{{ p.pick }}" style="min-height: 44px; padding: 0 12px; border: 1px solid #323742; border-radius: 8px; background: #262A32; color: #E8EAED; font-weight: 600">{{ p.name }}</button>
+                    <button onClick="{{ p.pick }}" aria-label="{{ p.aria }}" style="display: flex; flex-direction: column; align-items: flex-start; justify-content: center; min-width: 58px; min-height: 52px; padding: 4px 10px; border: 2px solid {{ p.line }}; border-radius: 8px; background: {{ p.bg }}; color: #E8EAED; text-align: left"><strong>{{ p.name }}</strong><span style="font-size: 12px; color: #5CC8E0">{{ p.roman }}</span></button>
+                  </sc-for>
+                </div>
+                <sc-if value="{{ progFilled }}" hint-placeholder-val="{{ false }}">
+                  <div style="display: flex; flex-wrap: wrap; gap: 6px">
+                    <button onClick="{{ playProg }}" style="min-height: 44px; min-width: 84px; padding: 0 16px; border: 0; border-radius: 8px; background: #F2A33A; color: #14161A; font-weight: 600">{{ playProgLabel }}</button>
+                    <button onClick="{{ undoProg }}" style="min-height: 44px; padding: 0 14px; border: 1px solid #323742; border-radius: 8px; background: #262A32; color: #E8EAED">Remove last</button>
+                    <button onClick="{{ clearProg }}" style="min-height: 44px; padding: 0 14px; border: 1px solid #323742; border-radius: 8px; background: #262A32; color: #E8EAED">Clear</button>
+                  </div>
+                </sc-if>
+                <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding-top: 10px; border-top: 1px solid #323742">
+                  <span style="color: #A3A9B5; padding-right: 4px">Start from</span>
+                  <sc-for list="{{ presets }}" as="s" hint-placeholder-count="3">
+                    <button onClick="{{ s.pick }}" style="min-height: 44px; padding: 0 12px; border: 1px solid #323742; border-radius: 8px; background: #262A32; color: #E8EAED">{{ s.label }}</button>
                   </sc-for>
                 </div>
               </section>
@@ -101,100 +116,363 @@
                 <h2 style="margin: 0; font-size: 13px; font-weight: 600; color: #A3A9B5">{{ suggestTitle }}</h2>
                 <sc-for list="{{ suggestions }}" as="g" hint-placeholder-count="4">
                   <button onClick="{{ g.pick }}" style="display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 10px 12px; border: 1px solid #323742; border-radius: 8px; background: #262A32; color: #E8EAED; text-align: left">
-                    <span style="display: flex; align-items: baseline; gap: 8px"><strong style="font-family: Inter, MuseAcc, sans-serif; font-size: 20px">{{ g.name }}</strong><span style="color: #5CC8E0; font-weight: 600">{{ g.roman }}</span></span>
+                    <span style="display: flex; align-items: baseline; gap: 8px"><strong style="font-size: 20px">{{ g.name }}</strong><span style="color: #5CC8E0; font-weight: 600">{{ g.roman }}</span></span>
                     <span style="color: #A3A9B5">{{ g.reason }}</span>
                   </button>
                 </sc-for>
+                <p style="margin: 0; color: #A3A9B5; font-size: 13px">Jazz rules: ii–V–I, secondary dominants, tritone substitutes and borrowed chords.</p>
               </section>
             </aside>
           </div>
         </main>
       </div>
     </x-dc>
-    <script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1360,"height":800}}'>
+    <script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1360,"height":900}}'>
       class Component extends DCLogic {
-        state = { key: 0, keys: { 48: true, 52: true, 55: true, 57: true }, built: null, prog: [] };
+        state = { key: 0, keys: { 48: true, 52: true, 55: true, 57: true }, hands: {}, built: null, prog: [], step: -1 };
+        // Chord qualities: suffix, intervals stacked up from the root, and what each tone is called.
         tpl() {
-          return [['', [0, 4, 7]], ['m', [0, 3, 7]], ['7', [0, 4, 7, 10]], ['maj7', [0, 4, 7, 11]], ['m7', [0, 3, 7, 10]], ['6', [0, 4, 7, 9]], ['m6', [0, 3, 7, 9]], ['m7♭5', [0, 3, 6, 10]], ['dim', [0, 3, 6]], ['dim7', [0, 3, 6, 9]], ['aug', [0, 4, 8]], ['sus4', [0, 5, 7]], ['sus2', [0, 2, 7]], ['add9', [0, 2, 4, 7]], ['9', [0, 2, 4, 7, 10]], ['maj9', [0, 2, 4, 7, 11]], ['m9', [0, 2, 3, 7, 10]]];
+          return [
+            ['maj7', [0, 4, 7, 11], ['R', '3', '5', '7']],
+            ['m7', [0, 3, 7, 10], ['R', '♭3', '5', '♭7']],
+            ['7', [0, 4, 7, 10], ['R', '3', '5', '♭7']],
+            ['6', [0, 4, 7, 9], ['R', '3', '5', '6']],
+            ['m6', [0, 3, 7, 9], ['R', '♭3', '5', '6']],
+            ['m7♭5', [0, 3, 6, 10], ['R', '♭3', '♭5', '♭7']],
+            ['dim7', [0, 3, 6, 9], ['R', '♭3', '♭5', '°7']],
+            ['', [0, 4, 7], ['R', '3', '5']],
+            ['m', [0, 3, 7], ['R', '♭3', '5']],
+            ['dim', [0, 3, 6], ['R', '♭3', '♭5']],
+            ['aug', [0, 4, 8], ['R', '3', '♯5']],
+            ['sus4', [0, 5, 7], ['R', '4', '5']],
+            ['sus2', [0, 2, 7], ['R', '2', '5']],
+            ['9', [0, 4, 7, 10, 14], ['R', '3', '5', '♭7', '9']],
+            ['maj9', [0, 4, 7, 11, 14], ['R', '3', '5', '7', '9']],
+            ['m9', [0, 3, 7, 10, 14], ['R', '♭3', '5', '♭7', '9']],
+            ['13', [0, 4, 7, 10, 14, 21], ['R', '3', '5', '♭7', '9', '13']],
+            ['13', [0, 4, 7, 10, 21], ['R', '3', '5', '♭7', '13']],
+            ['7♭9', [0, 4, 7, 10, 13], ['R', '3', '5', '♭7', '♭9']],
+            ['7♯9', [0, 4, 7, 10, 15], ['R', '3', '5', '♭7', '♯9']],
+            ['7♯11', [0, 4, 7, 10, 18], ['R', '3', '5', '♭7', '♯11']],
+            ['7♭13', [0, 4, 7, 10, 20], ['R', '3', '5', '♭7', '♭13']],
+            ['7sus4', [0, 5, 7, 10], ['R', '4', '5', '♭7']],
+            ['6/9', [0, 4, 7, 9, 14], ['R', '3', '5', '6', '9']],
+            ['add9', [0, 4, 7, 14], ['R', '3', '5', '9']],
+            ['mMaj7', [0, 3, 7, 11], ['R', '♭3', '5', '7']],
+            ['m11', [0, 3, 7, 10, 14, 17], ['R', '♭3', '5', '♭7', '9', '11']],
+            ['maj7♯11', [0, 4, 7, 11, 18], ['R', '3', '5', '7', '♯11']]
+          ];
         }
-        build(root, suf, inv) {
-          const iv = this.tpl().filter((t) => t[0] === suf)[0][1];
-          const ms = iv.map((i) => 48 + root + i);
-          for (let k = 0; k < inv && k < ms.length; k++) ms[k] += 12;
-          const keys = {};
-          ms.forEach((m) => { keys[m] = true; });
-          return keys;
+        quality(suf) {
+          return this.tpl().filter((t) => t[0] === suf)[0];
         }
+        // Name a set of notes: try each note as the root and match the intervals above it.
         identify(ms) {
           if (ms.length < 3) return [];
-          const bass = ms[0] % 12, pcs = Array.from(new Set(ms.map((m) => m % 12))), out = [];
-          pcs.forEach((r) => {
-              const iv = pcs.map((p) => (p - r + 12) % 12).sort((a, b) => a - b).join(',');
-              this.tpl().forEach((t, ti) => { if (t[1].join(',') === iv) out.push({ root: r, suf: t[0], bass: bass, rank: (r !== bass ? 100 : 0) + ti }); });
+          const bass = ms[0] % 12;
+          const pcs = Array.from(new Set(ms.map((m) => m % 12)));
+          const found = [], seen = {};
+          pcs.forEach((root) => {
+              const have = pcs.map((p) => (p - root + 12) % 12).sort((a, b) => a - b).join(',');
+              this.tpl().forEach((t, order) => {
+                  const full = Array.from(new Set(t[1].map((i) => i % 12))).sort((a, b) => a - b);
+                  const exact = full.join(',') === have;
+                  // Seventh chords are often played without the fifth.
+                  const omitted = !exact && full.length >= 4 && full.indexOf(7) >= 0 && full.filter((i) => i !== 7).join(',') === have;
+                  if ((!exact && !omitted) || seen[root + t[0]]) return;
+                  seen[root + t[0]] = true;
+                  found.push({ root: root, suf: t[0], bass: bass, omitted: omitted, rank: (root !== bass ? 100 : 0) + (omitted ? 120 : 0) + order });
+              });
           });
-          return out.sort((a, b) => a.rank - b.rank);
+          return found.sort((a, b) => a.rank - b.rank);
+        }
+        // Which voicings a quality allows, and the notes of the one asked for.
+        voice(root, suf, kind) {
+          const iv = this.quality(suf)[1], base = 48 + root;
+          const pick = (options) => iv.filter((i) => options.indexOf(i) >= 0)[0];
+          const third = pick([3, 4]) !== undefined ? pick([3, 4]) : pick([5, 2]);
+          const seventh = pick([10, 11]) !== undefined ? pick([10, 11]) : (iv.length >= 4 ? pick([9]) : undefined);
+          const fifth = pick([7, 6, 8]);
+          const dominant = iv.indexOf(4) >= 0 && iv.indexOf(10) >= 0;
+          const ninth = pick([13, 14, 15]) !== undefined ? pick([13, 14, 15]) : 14;
+          const rootless = pick([3, 4]) !== undefined && pick([10, 11]) !== undefined && (fifth === 7 || dominant);
+          const sevenths = third !== undefined && seventh !== undefined;
+          const can = { root: true, inv1: true, inv2: true, inv3: iv.length >= 4, shell: sevenths, rootA: rootless, rootB: rootless, hands: sevenths };
+          if (!can[kind]) kind = 'root';
+          let ms = [], left = [];
+          if (kind === 'shell') {
+            ms = [base, base + third, base + seventh];
+          } else if (kind === 'rootA' || kind === 'rootB') {
+            const tones = kind === 'rootA' ? [third, dominant ? 9 : 7, seventh, ninth] : [seventh, ninth, third + 12, dominant ? 21 : 19];
+            const highest = kind === 'rootA' ? 60 : 62;
+            ms = tones.map((i) => base + i);
+            if (ms[0] > highest) ms = ms.map((m) => m - 12);
+          } else if (kind === 'hands') {
+            left = [base, base + seventh];
+            const colour = fifth !== 7 && !dominant ? [third, fifth, 12] : [third, dominant ? 9 : fifth, ninth];
+            // Stack the right hand upwards; if that runs off the keyboard, pack it closely instead.
+            const above = (floor, i) => {
+              let m = base + (i % 12);
+              while (m <= floor) m += 12;
+              return m;
+            };
+            let right = [];
+            colour.forEach((i) => right.push(above(right.length ? right[right.length - 1] : base + seventh, i)));
+            if (right[right.length - 1] > 83) right = colour.map((i) => above(base + seventh, i));
+            ms = left.concat(right);
+          } else {
+            ms = iv.map((i) => base + i);
+            const turns = { root: 0, inv1: 1, inv2: 2, inv3: 3 }[kind];
+            for (let k = 0; k < turns; k++) ms[k] += 12;
+          }
+          ms.sort((a, b) => a - b);
+          const keys = {}, hands = {};
+          ms.forEach((m) => { keys[m] = true; });
+          left.forEach((m) => { hands[m] = 'l'; });
+          return { kind: kind, ms: ms, keys: keys, hands: hands, can: can };
+        }
+        sound() {
+          return window.MuseSound;
+        }
+        strike(ms, seconds) {
+          const sound = this.sound();
+          if (sound && ms.length) sound.chord('piano', ms, sound.now() + 0.02, seconds || 1.4, 0.7);
+        }
+        // Put a chord on the keyboard and play it.
+        show(root, suf, kind, extra) {
+          const v = this.voice(root, suf, kind);
+          this.strike(v.ms);
+          this.setState(Object.assign({ built: { root: root, suf: suf, kind: v.kind }, keys: v.keys, hands: v.hands }, extra || {}));
+        }
+        stopSeq() {
+          clearInterval(this.seq);
+          this.seq = null;
+        }
+        playProg() {
+          if (this.seq) {
+            this.stopSeq();
+            this.setState({ step: -1 });
+            return;
+          }
+          let i = 0;
+          const next = () => {
+            const p = this.state.prog[i];
+            if (!p) {
+              this.stopSeq();
+              this.setState({ step: -1 });
+              return;
+            }
+            this.show(p.root, p.suf, 'hands', { step: i });
+            i++;
+          };
+          next();
+          this.seq = setInterval(next, 1250);
+        }
+        componentWillUnmount() {
+          this.stopSeq();
+        }
+        // Rule-based ideas for the next chord, as intervals above the key note.
+        suggest(key, last, prev) {
+          const DIATONIC = { 0: 'maj7', 2: 'm7', 4: 'm7', 5: 'maj7', 7: '7', 9: 'm7', 11: 'm7♭5' };
+          const out = [];
+          const add = (interval, suf, why) => out.push({ root: (key + interval + 24) % 12, suf: suf, why: why });
+          if (!last) {
+            add(0, 'maj7', 'Tonic: start at home');
+            add(2, 'm7', 'Start with a ii–V–I');
+            add(9, 'm7', 'Relative minor: a darker start');
+            add(0, '7', 'Blues tonic: a dominant chord as home');
+            return out;
+          }
+          const d = (last.root - key + 12) % 12, q = last.suf;
+          const dominant = /^(7|9|13)/.test(q), halfDim = q === 'm7♭5', dim = /^dim/.test(q);
+          const minor = /^m(?!aj)/.test(q) && !halfDim;
+          const afterTwo = !!prev && (prev.root - key + 12) % 12 === 2 && /^m(?!aj)/.test(prev.suf);
+          if (dominant && d === 7) {
+            add(0, 'maj7', afterTwo ? 'Resolves home: completes the ii–V–I' : 'Resolves home');
+            add(9, 'm7', 'Deceptive resolution: avoids the expected I');
+            add(1, '7', 'Tritone substitute: same guide tones, bass slides down to I');
+            add(4, 'm7', 'Starts a turnaround: iii–VI–ii–V');
+          } else if (dominant && d === 1) {
+            add(0, 'maj7', 'The tritone substitute slides down a semitone to home');
+            add(0, '6', 'Home, with a sixth for a softer ending');
+          } else if (dominant && d === 10) {
+            add(0, 'maj7', 'Backdoor resolution: ♭VII7 steps up to home');
+            add(2, 'm7', 'Head back with a ii–V–I');
+          } else if (dominant && d === 0) {
+            add(5, '7', 'Blues move: I7 to IV7');
+            add(5, 'maj7', 'I7 acts as V7 of IV and resolves down a fifth');
+            add(2, 'm7', 'Head back with a ii–V–I');
+          } else if (dominant) {
+            const target = (d + 5) % 12;
+            add(target, DIATONIC[target] || 'maj7', 'Resolves down a fifth');
+            add(target, '7', 'Chain of dominants: keeps the fifths falling');
+            add(d + 6, '7', 'Tritone substitute for this dominant');
+          } else if (halfDim) {
+            add(d + 5, '7♭9', d === 11 ? 'Minor ii–V heading for vi, the relative minor' : 'Completes a minor ii–V');
+            add(0, 'maj7', 'Return home');
+          } else if (dim) {
+            add(d + 1, DIATONIC[(d + 1) % 12] || 'm7', 'Passing diminished: resolves up a semitone');
+            add(d - 1, DIATONIC[(d + 11) % 12] || 'm7', 'Passing diminished: slides down a semitone');
+          } else if (minor && d === 2) {
+            add(7, '7', 'Completes the ii–V');
+            add(1, '7', 'Tritone substitute for V7: ii–♭II–I');
+            add(7, '7sus4', 'Suspended dominant: a softer V');
+          } else if (minor && d === 9) {
+            add(2, 'm7', 'Falls a fifth: continues the turnaround');
+            add(2, '7', 'V7 of V: a brighter way to the dominant');
+            add(5, 'maj7', 'Drops a third to the subdominant');
+          } else if (minor && d === 4) {
+            add(9, '7', 'V7 of ii: the iii–VI–ii–V turnaround');
+            add(9, 'm7', 'Falls a fifth, staying in the key');
+            add(3, 'dim7', 'Passing diminished: slides down to ii');
+          } else if (minor && d === 5) {
+            add(10, '7', 'Backdoor ii–V: iv–♭VII7–I');
+            add(0, 'maj7', 'Minor plagal return home');
+          } else if (minor) {
+            add(d + 5, '7', 'Completes a ii–V');
+            add(2, 'm7', 'Head back with a ii–V–I');
+          } else if (d === 0) {
+            add(9, 'm7', 'Starts a turnaround: I–vi–ii–V');
+            add(2, 'm7', 'Sets up a ii–V back home');
+            add(9, '7', 'Secondary dominant: V7 of ii');
+            add(5, 'maj7', 'Subdominant: moves away from home');
+          } else if (d === 5) {
+            add(5, 'm6', 'Borrowed from the parallel minor');
+            add(7, '7', 'Predominant to dominant');
+            add(4, 'm7', 'Steps down: IV–iii–ii');
+            add(10, '7', 'Backdoor dominant: resolves to I from below');
+          } else {
+            add(2, 'm7', 'Head back with a ii–V–I');
+            add(0, 'maj7', 'Return home');
+          }
+          const used = {};
+          return out.filter((c) => {
+              const id = c.root + c.suf;
+              if (used[id] || (c.root === last.root && c.suf === last.suf)) return false;
+              used[id] = true;
+              return true;
+          }).slice(0, 4);
         }
         renderVals() {
           const s = this.state;
-          const KEYS = [{ n: 'C', pc: 0 }, { n: 'F', pc: 5 }, { n: 'G', pc: 7, sharp: true }, { n: 'B♭', pc: 10 }, { n: 'E♭', pc: 3 }];
-          const K = KEYS[s.key];
-          const nm = K.sharp ? ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'] : ['C', 'D♭', 'D', 'E♭', 'E', 'F', 'G♭', 'G', 'A♭', 'A', 'B♭', 'B'];
-          const DEG = ['R', '♭9', '9', '♭3', '3', '4', '♭5', '5', '♯5', '6', '♭7', '7'];
+          const NAMES = ['C', 'D♭', 'D', 'E♭', 'E', 'F', 'G♭', 'G', 'A♭', 'A', 'B♭', 'B'];
+          const LETTERS = 'CDEFGAB', NATURAL = [0, 2, 4, 5, 7, 9, 11];
+          // Spell a pitch class as the letter a given number of steps above another note.
+          const spell = (fromName, steps, pc) => {
+            const letter = (LETTERS.indexOf(fromName[0]) + steps) % 7;
+            const shift = (pc - NATURAL[letter] + 12) % 12;
+            if (shift > 1 && shift < 11) return NAMES[pc];
+            return LETTERS[letter] + (shift === 1 ? '♯' : shift === 11 ? '♭' : '');
+          };
+          const ROOT_STEPS = [0, 1, 1, 2, 2, 3, 3, 4, 5, 5, 6, 6];
+          const TONE_STEPS = [0, 1, 1, 2, 2, 3, 4, 4, 4, 5, 6, 6];
+          const GENERIC = ['R', '♭9', '9', '♯9', '3', '11', '♯11', '5', '♭13', '13', '♭7', '7'];
+          // Chords from outside the key take the plainer name: E7, not F♭7, in E♭ major.
+          const rootName = (pc) => {
+            const interval = (pc - s.key + 12) % 12;
+            const name = spell(NAMES[s.key], ROOT_STEPS[interval], pc);
+            return NATURAL.indexOf(interval) < 0 && /^(C♭|F♭|E♯|B♯)$/.test(name) ? NAMES[pc] : name;
+          };
+          const chordName = (c) => rootName(c.root) + c.suf + (c.bass !== undefined && c.bass !== c.root ? '/' + spell(rootName(c.root), TONE_STEPS[(c.bass - c.root + 12) % 12], c.bass) : '');
+          const degree = (c, pc) => {
+            const t = this.quality(c.suf), interval = (pc - c.root + 12) % 12;
+            const at = t[1].map((i) => i % 12).indexOf(interval);
+            return at >= 0 ? t[2][at] : GENERIC[interval];
+          };
+          const toneName = (c, pc) => {
+            const number = parseInt(degree(c, pc).replace(/[^0-9]/g, ''), 10) || 1;
+            return spell(rootName(c.root), (number - 1) % 7, pc);
+          };
+          const NUMERALS = ['I', '♭II', 'II', '♭III', 'III', 'IV', '♯IV', 'V', '♭VI', 'VI', '♭VII', 'VII'];
+          const roman = (c) => {
+            const numeral = NUMERALS[(c.root - s.key + 12) % 12];
+            const small = /^(m(?!aj)|dim)/.test(c.suf);
+            const tail = c.suf === 'm7♭5' ? 'ø7' : c.suf === 'dim7' ? '°7' : c.suf === 'dim' ? '°' : c.suf.replace(/^m(?!aj)/, '');
+            return (small ? numeral.toLowerCase() : numeral) + tail;
+          };
           const ms = Object.keys(s.keys).map(Number).sort((a, b) => a - b);
           const cands = this.identify(ms);
-          const OFF = [0, 1, 1, 2, 2, 3, 4, 4, 4, 5, 6, 6], NAT = [0, 2, 4, 5, 7, 9, 11], LET = 'CDEFGAB';
-          const spell = (root, pc) => { const l = (LET.indexOf(nm[root][0]) + OFF[(pc - root + 12) % 12]) % 7, d = (pc - NAT[l] + 12) % 12; return LET[l] + (d === 1 ? '♯' : d === 2 ? '♯♯' : d === 11 ? '♭' : d === 10 ? '♭♭' : ''); };
-          const label = (c) => nm[c.root] + c.suf + (c.root !== c.bass ? '/' + spell(c.root, c.bass) : '');
-          const top = cands[0];
-          const nameIn = (pc) => top ? spell(top.root, pc) : nm[pc];
-          const seen = {};
-          const tones = ms.filter((m) => !seen[m % 12] && (seen[m % 12] = true)).map((m) => ({ note: nameIn(m % 12), deg: top ? DEG[(m % 12 - top.root + 12) % 12] : '' }));
-          const toggle = (m) => () => { const k = Object.assign({}, s.keys); if (k[m]) delete k[m]; else k[m] = true; this.setState({ keys: k, built: null }); };
+          const b = s.built;
+          const top = b ? { root: b.root, suf: b.suf } : cands[0];
+          const read = cands[0] ? chordName(cands[0]) : '';
+          const VOICINGS = [['root', 'Root position'], ['inv1', '1st inversion'], ['inv2', '2nd inversion'], ['inv3', '3rd inversion'], ['shell', 'Shell'], ['rootA', 'Rootless A'], ['rootB', 'Rootless B'], ['hands', 'Two hands']];
+          const ABOUT = {
+            root: 'Root position: the chord stacked in thirds from its root.',
+            inv1: 'First inversion: the third is the lowest note.',
+            inv2: 'Second inversion: the fifth is the lowest note.',
+            inv3: 'Third inversion: the seventh is the lowest note.',
+            shell: 'Shell voicing: root, third and seventh. The fifth adds little, so it is left out.',
+            rootA: 'Rootless A: third, fifth, seventh, ninth. The bass player has the root.',
+            rootB: 'Rootless B: seventh, ninth, third, fifth. The bass player has the root.',
+            hands: 'Two hands: root and seventh in the left hand; third, fifth or thirteenth, and ninth in the right.'
+          };
+          let altLine;
+          if (b) {
+            altLine = read && read !== chordName(top) ? 'On their own these notes read as ' + read + '.' : '';
+          } else if (top) {
+            altLine = (cands[0].omitted ? 'Fifth left out. ' : '') + (cands.length > 1 ? 'Also ' + cands.slice(1, 3).map(chordName).join(' · ') : 'Only one reading of these notes');
+          } else {
+            altLine = ms.length === 0 ? 'Click keys to choose notes' : ms.length < 3 ? 'A chord needs at least three notes' : 'No common chord matches these notes';
+          }
+          const seenPc = {};
+          const tones = ms.filter((m) => !seenPc[m % 12] && (seenPc[m % 12] = true)).map((m) => ({ note: top ? toneName(top, m % 12) : NAMES[m % 12], deg: top ? degree(top, m % 12) : '' }));
+          const toggle = (m) => () => {
+            const keys = Object.assign({}, s.keys);
+            if (keys[m]) {
+              delete keys[m];
+            } else {
+              keys[m] = true;
+              if (this.sound()) this.sound().note('piano', m, this.sound().now(), 0.9, 0.75);
+            }
+            this.stopSeq();
+            this.setState({ keys: keys, hands: {}, built: null, step: -1 });
+          };
           const whites = [], blacks = [];
           for (let m = 48; m <= 83; m++) {
-            const pc = m % 12, on = !!s.keys[m], nn = nm[pc] + (Math.floor(m / 12) - 1);
-            if ([1, 3, 6, 8, 10].indexOf(pc) >= 0) blacks.push({ left: (whites.length / 21 * 100) + '%', bg: on ? '#F2A33A' : '#14161A', on: on, aria: nn, pick: toggle(m) });
-            else whites.push({ bg: on ? '#F2A33A' : '#E8EAED', on: on, aria: nn, label: on ? nameIn(pc) : (pc === 0 ? nn : ''), pick: toggle(m) });
+            const pc = m % 12, on = !!s.keys[m], name = NAMES[pc] + (Math.floor(m / 12) - 1);
+            const lit = on ? (s.hands[m] === 'l' ? '#5CC8E0' : '#F2A33A') : null;
+            if ([1, 3, 6, 8, 10].indexOf(pc) >= 0) blacks.push({ left: (whites.length / 21 * 100) + '%', bg: lit || '#14161A', on: on, aria: name, pick: toggle(m) });
+            else whites.push({ bg: lit || '#E8EAED', on: on, aria: name, label: on ? (top ? toneName(top, pc) : NAMES[pc]) : (pc === 0 ? name : ''), pick: toggle(m) });
           }
-          const b = s.built || { root: 0, suf: '', inv: 0 };
-          const setBuilt = (nb) => () => this.setState({ built: nb, keys: this.build(nb.root, nb.suf, nb.inv) });
+          const cur = b || { root: s.key, suf: 'maj7', kind: 'root' };
           const pill = (on) => ({ on: on, line: on ? '#F2A33A' : '#323742', fg: on ? '#FFC46B' : '#E8EAED' });
-          const isB = !!s.built;
-          const load = (root, suf) => this.setState({ built: { root: root, suf: suf, inv: 0 }, keys: this.build(root, suf, 0) });
-          const D = [[0, 'maj7', 'I'], [2, 'm7', 'ii'], [4, 'm7', 'iii'], [5, 'maj7', 'IV'], [7, '7', 'V'], [9, 'm7', 'vi'], [11, 'm7♭5', 'vii'], [9, '7', 'V7/ii'], [5, 'm6', 'iv']];
-          const NEXT = {
-            0: [[3, 'Subdominant: moves away from home'], [4, 'Dominant: sets up a return'], [5, 'Relative minor: a softer turn'], [7, 'Secondary dominant: pulls towards ii']],
-            1: [[4, 'Completes the ii–V'], [6, 'Dominant function, lighter'], [3, 'Stays predominant']],
-            2: [[5, 'Falls a fifth'], [3, 'Steps up to the subdominant'], [1, 'Down by step']],
-            3: [[4, 'Predominant to dominant'], [0, 'Plagal return home'], [8, 'Borrowed from the parallel minor']],
-            4: [[0, 'Resolves home'], [5, 'Deceptive cadence: avoids the expected I'], [3, 'Backs away from the cadence']],
-            5: [[1, 'Falls a fifth'], [3, 'A common pop move'], [4, 'Heads for the cadence']],
-            6: [[0, 'Leading tone resolves'], [2, 'Falls a fifth']],
-            x: [[0, 'Tonic: start at home'], [3, 'Subdominant: start away from home'], [5, 'Relative minor: a darker start']]
+          const build = (root, suf, kind) => () => {
+            this.stopSeq();
+            this.show(root, suf, kind, { step: -1 });
           };
-          const last = s.prog[s.prog.length - 1];
-          const deg = last ? [0, 2, 4, 5, 7, 9, 11].indexOf((last.root - K.pc + 12) % 12) : -1;
-          const add = (root, suf) => s.prog.concat([{ root: root, suf: suf }]);
-          const suggestions = (NEXT[deg >= 0 ? deg : 'x']).map((n) => {
-              const d = D[n[0]], root = (K.pc + d[0]) % 12;
-              return { name: nm[root] + d[1], roman: d[2], reason: n[1], pick: () => { load(root, d[1]); this.setState({ prog: add(root, d[1]) }); } };
-          });
+          const can = this.voice(cur.root, cur.suf, cur.kind).can;
+          const QUALS = ['maj7', 'm7', '7', 'm7♭5', 'dim7', '6', 'm6', '9', 'maj9', 'm9', '13', '7♭9', '7♯11', '7sus4', '', 'm'];
+          const add = (c) => s.prog.concat([{ root: c.root, suf: c.suf }]);
+          const last = s.prog[s.prog.length - 1], prev = s.prog[s.prog.length - 2];
+          const PRESETS = [
+            ['ii–V–I', [[2, 'm7'], [7, '7'], [0, 'maj7']]],
+            ['Turnaround', [[0, 'maj7'], [9, 'm7'], [2, 'm7'], [7, '7']]],
+            ['Jazz blues', [[0, '7'], [5, '7'], [0, '7'], [0, '7'], [5, '7'], [5, '7'], [0, '7'], [9, '7'], [2, 'm7'], [7, '7'], [0, '7'], [7, '7']]]
+          ];
           const on = { bg: '#F2A33A', fg: '#14161A' }, off = { bg: 'transparent', fg: '#E8EAED' };
           return {
-            best: top ? label(top) : '—',
-            altLine: top ? (cands.length > 1 ? 'Also ' + cands.slice(1, 3).map(label).join(' · ') : 'Only one reading of these notes') : (ms.length === 0 ? 'Click keys to choose notes' : ms.length < 3 ? 'A chord needs at least three notes' : 'No common chord matches these notes'),
+            best: top ? chordName(top) : '—',
+            roman: top ? roman(top) : '',
+            altLine: altLine,
             tones: tones, whites: whites, blacks: blacks,
-            keyPills: KEYS.map((k, i) => ({ label: k.n, on: i === s.key, bg: i === s.key ? on.bg : off.bg, fg: i === s.key ? on.fg : off.fg, pick: () => this.setState({ key: i }) })),
-            roots: nm.map((n, pc) => Object.assign(pill(isB && b.root === pc), { label: n, pick: setBuilt({ root: pc, suf: b.suf, inv: b.inv }) })),
-            quals: ['', 'm', '7', 'maj7', 'm7', 'm7♭5', 'dim', 'sus4', '6'].map((q) => Object.assign(pill(isB && b.suf === q), { label: q || 'maj', pick: setBuilt({ root: b.root, suf: q, inv: b.inv }) })),
-            invs: ['Root position', '1st inversion', '2nd inversion'].map((l, i) => Object.assign(pill(isB && b.inv === i), { label: l, pick: setBuilt({ root: b.root, suf: b.suf, inv: i }) })),
-            prog: s.prog.map((p) => ({ name: nm[p.root] + p.suf, pick: () => load(p.root, p.suf) })),
-            progEmpty: s.prog.length === 0,
-            suggestTitle: last ? 'After ' + nm[last.root] + last.suf + ', try' : 'Suggested starting chords',
-            suggestions: suggestions,
-            addCurrent: () => { if (top) this.setState({ prog: add(top.root, top.suf) }); },
-            clearKeys: () => this.setState({ keys: {}, built: null }),
-            clearProg: () => this.setState({ prog: [] })
+            keyHint: Object.keys(s.hands).length ? 'Blue keys are the left hand, amber the right.' : 'Click keys to toggle notes. The name updates as you go.',
+            keyPills: NAMES.map((n, i) => ({ label: n, on: i === s.key, bg: i === s.key ? on.bg : off.bg, fg: i === s.key ? on.fg : off.fg, pick: () => { this.stopSeq(); this.setState({ key: i, step: -1 }); } })),
+            roots: NAMES.map((n, pc) => Object.assign(pill(!!b && b.root === pc), { label: rootName(pc), pick: build(pc, cur.suf, cur.kind) })),
+            quals: QUALS.map((q) => Object.assign(pill(!!b && b.suf === q), { label: q || 'maj', pick: build(cur.root, q, cur.kind) })),
+            voicings: VOICINGS.map((v) => Object.assign(pill(!!b && b.kind === v[0]), { label: v[1], off: !can[v[0]], pick: build(cur.root, cur.suf, v[0]) })),
+            voicingNote: b ? ABOUT[b.kind] : 'Pick a root and a quality. Shell, rootless and two-hand voicings need a seventh chord.',
+            prog: s.prog.map((p, i) => ({ name: chordName(p), roman: roman(p), aria: chordName(p) + ', chord ' + (i + 1), line: i === s.step ? '#F2A33A' : '#323742', bg: i === s.step ? '#3A2E18' : '#262A32', pick: () => { this.stopSeq(); this.show(p.root, p.suf, b ? b.kind : 'hands', { step: i }); } })),
+            progEmpty: s.prog.length === 0, progFilled: s.prog.length > 0,
+            playProgLabel: this.seq ? 'Stop' : 'Play',
+            presets: PRESETS.map((p) => ({ label: p[0], pick: () => { this.stopSeq(); this.setState({ prog: p[1].map((c) => ({ root: (s.key + c[0]) % 12, suf: c[1] })), step: -1 }); } })),
+            suggestTitle: last ? 'After ' + chordName(last) + ', try' : 'Suggested starting chords',
+            suggestions: this.suggest(s.key, last, prev).map((c) => ({ name: chordName(c), roman: roman(c), reason: c.why, pick: () => { this.stopSeq(); this.show(c.root, c.suf, 'hands', { prog: add(c), step: s.prog.length }); } })),
+            playKeys: () => this.strike(ms, 1.8),
+            addCurrent: () => { if (top) this.setState({ prog: add(top), step: -1 }); },
+            clearKeys: () => { this.stopSeq(); this.setState({ keys: {}, hands: {}, built: null, step: -1 }); },
+            playProg: () => { this.playProg(); this.forceUpdate(); },
+            undoProg: () => { this.stopSeq(); this.setState({ prog: s.prog.slice(0, -1), step: -1 }); },
+            clearProg: () => { this.stopSeq(); this.setState({ prog: [], step: -1 }); }
           };
         }
       }

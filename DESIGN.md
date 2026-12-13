@@ -1,6 +1,8 @@
 # Muse — Design Document
 
-**Status:** Draft 4, for discussion. Nothing is implemented yet.
+**Status:** Draft 5. Implemented so far: phase 1 (`muse-theory` and the `muse` command-line
+tool) and the alto saxophone half of phase 6 (note detection from an MP3, from the command
+line). The application itself is not started.
 **Last updated:** 2026-12-13
 **Mockups:** interactive mockups of the Transcribe, Score and Chords screens are in
 [`mockups/`](mockups/README.md).
@@ -22,7 +24,12 @@ chord symbols above the bars. It is a Tauri application with its core written in
 | Corrections | Allowed in the spectrogram view only: notes, bar lines and chords, before engraving. |
 | Score layout | A lead sheet for both instruments: one melody staff with chord symbols above. |
 | Piano keyboard | A visualiser. Keys can be clicked to choose notes for chord identification; there is no MIDI input and no recording from it. |
+| Style | Jazz. Swing is the expected rhythm, seventh chords are the default chord type, and chord suggestions favour jazz moves. |
 | Removed | Instrument isolation; whole-song heatmap and comparison; MIDI keyboard input. |
+
+**Changes in draft 5:** the style is decided as jazz (sections 5.6, 7.5 and 7.7); phase 1 is
+built (section 9); alto saxophone note detection is built and section 7.2 records how it
+turned out; interactive mockups were added in `mockups/`.
 
 **Changes in draft 4:** recorded the decisions above; removed in-app recording, the live
 microphone spectrogram and MIDI keyboard input; moved all correction of a transcription out of
@@ -284,6 +291,10 @@ useful without the next:
 The engine has a second job: it supplies the "which chord tends to follow which" knowledge used
 to label transcriptions (section 7.7). Layer 2 improves both.
 
+**Decided (2026-12-13): the style is jazz.** The rules are weighted towards ii–V–I, secondary
+dominants with their own ii chords, tritone substitutes, backdoor dominants and turnarounds, and
+diatonic chords are sevenths by default. If a corpus is used for layer 2, it is a jazz one.
+
 **Open question:** suggest for what purpose? Writing your own progressions, re-harmonising an
 existing melody, and "what would work here in a jazz standard" want different rankings.
 
@@ -413,6 +424,36 @@ Turning the pitch curve into notes takes more care than the tracking itself:
 **Expectation:** on a clean, close recording most notes are right. Errors concentrate in fast
 runs, grace notes and heavy room reverb, where one note rings into the next.
 
+**As built (2026-12-13).** `muse detect recording.mp3` lists the notes and can save them as
+MIDI, JSON and a pitch-curve CSV. Three things were needed beyond the plan above:
+
+- The sound is filtered to below 2.5 kHz before the pitch is followed. Without this, breathy
+  playing was taken for silence, and bright notes whose period falls between two samples were
+  read an octave low.
+- A short piece an octave from the note it runs into is folded into that note. Such slips
+  happen as a note starts while the last one is still ringing.
+- A note ends at the sudden drop in loudness when the player stops, not when the room stops
+  ringing; and a much quieter repeat of a note just after it is treated as its echo.
+
+**Measured so far, on test recordings only.** No real recording has been tried yet. The test
+is one 39-note swung phrase (slurs, tonguing, repeated notes, a triplet, sixteenth notes at 140
+beats a minute, long notes with vibrato) made two ways: with a synthetic tone built for the
+tests, and with the sampled alto saxophone that comes with macOS (plus one take each on its
+sampled soprano and tenor saxophones, trumpet and clarinet). Each was encoded to MP3 in varying
+conditions: 24 recordings in all.
+
+| Condition | Result |
+|-----------|--------|
+| Dry, moderate and fairly heavy reverberation; wide vibrato; breathy and very breathy tone; background noise; 32 to 128 kbit/s; 22 to 48 kHz; stereo; very quiet and very loud files; tuned 20 cents flat or 23 sharp | 39 of 39 notes, none extra (22 recordings) |
+| Very heavy reverberation | 36 of 39, 3 extra |
+| Loud separate echoes | 34 of 39, 4 extra |
+
+On the three recordings where timing was checked, note starts were within 7 ms on average and
+39 ms at worst. A three-minute MP3 takes about a quarter of a second.
+
+These recordings are far kinder than a real one: every note is a clean, steady tone. Growl,
+ghosted notes, falls, bends, key noise and a real room are not in them.
+
 ### 7.3 Piano note detection
 
 A piano sounds many notes at once and each note's overtones overlap the others. Methods without
@@ -459,6 +500,10 @@ The time signature is set by the user and defaults to 4/4. Guessing it is possib
 | Note spelling | Is that black key F♯ or G♭? | Spell by key and by melodic direction. |
 | Hands and voices (two-staff piano only) | Which notes go on which staff; melody and accompaniment in one hand. | Deferred with the two-staff layout below. |
 
+**Decided (2026-12-13): the style is jazz.** Swing is the expected case: a recording is assumed
+to swing unless the measured long–short ratio is close to even, and triplets are always among
+the subdivisions tried.
+
 ### 7.6 Score layouts
 
 | Layout | Used for | Difficulty |
@@ -484,6 +529,10 @@ chord by how well it explains that bar, using the chord table from section 5.4. 
 *sequence* of chords across the whole piece that fits the bars best while also forming a likely
 progression, using the rules from section 5.6. Prefer the simplest chord that explains the
 notes: C, not C6/9, unless the extra notes are held.
+
+**Decided (2026-12-13): the style is jazz**, so the default chord type is the seventh chord. A
+bar that fits C, C6 and Cmaj7 about equally is labelled C6 or Cmaj7, not C. Ninths, thirteenths
+and alterations are still reported only when the notes are clearly held.
 
 **Piano.** The harmony is in the recording, usually stated by the left hand.
 
@@ -563,12 +612,12 @@ model is dropped on import, which is acceptable for a viewer and worth stating p
 
 | Phase | Deliverable | Depends on |
 |-------|-------------|------------|
-| 1 | `muse-theory` and `muse-cli`: chord identification, chord spelling, voicings, rule-based suggestions, with thorough tests. | Nothing |
+| 1 | `muse-theory` and `muse-cli`: chord identification, chord spelling, voicings, rule-based suggestions, with thorough tests. **Done (2026-12-13).** | Nothing |
 | 2 | Tauri app shell with the keyboard visualiser and both chord views. | 1 |
-| 3 | `muse-audio`: MP3 decoding, playback, sampler, free-running metronome. | 2 |
+| 3 | `muse-audio`: MP3 decoding, playback, sampler, free-running metronome. MP3 decoding is done (2026-12-13), brought forward for phase 6. | 2 |
 | 4 | `muse-score` and the read-only score view with chord symbols; instrument-key selector; metronome looping and cursor; PDF export. | 3 |
 | 5 | `muse-analysis` and the spectrogram view, with playback cursor. | 3 |
-| 6 | **Note detection from the command line:** alto saxophone pitch tracking and the piano model, each writing a MIDI file. Checked on real MP3s before any interface is built for it. | 3 |
+| 6 | **Note detection from the command line:** alto saxophone pitch tracking and the piano model, each writing a MIDI file. Checked on real MP3s before any interface is built for it. **Alto saxophone done (2026-12-13)**, ahead of phases 2 to 5, and not yet tried on a real recording. The piano model is not started. | 3 |
 | 7 | Beat estimation, quantisation and chord labelling: MP3 in, lead-sheet score out, fully automatic. | 4, 6 |
 | 8 | Note overlay, beat-grid adjustment and chord lane on the spectrogram view. | 5, 7 |
 | 9 | Later candidates: two-staff piano scores, the specialist piano model, statistical chord suggestions, constant-Q transform. | — |
@@ -595,6 +644,6 @@ phases 7 and 8.
 
 ## 11. Open questions
 
-1. **Style.** Jazz, pop, classical? It sets how much weight swing detection and extended chords
-   deserve.
-2. **Chord suggestions.** For writing, for re-harmonising, or for a particular style?
+1. **Chord suggestions.** The style is decided (jazz). Still open: are suggestions mainly for
+   writing progressions, for re-harmonising an existing melody, or for practising the changes of
+   standards?
