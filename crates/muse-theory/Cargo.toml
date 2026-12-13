@@ -1,0 +1,8 @@
+[package]
+name = "muse-theory"
+description = "Pitches, intervals, keys and chords: identification, voicings, transposition and chord suggestions."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[dependencies]

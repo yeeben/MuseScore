@@ -4,6 +4,7 @@
     <meta charset="utf-8">
     <title>Score</title>
     <script src="./support.js"></script>
+    <script src="./sound.js"></script>
   </head>
   <body>
     <x-dc>
@@ -60,6 +61,12 @@
             <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px">
               <sc-for list="{{ toggles }}" as="g" hint-placeholder-count="4">
                 <label style="display: flex; align-items: center; gap: 7px; min-height: 44px"><input type="checkbox" checked="{{ g.on }}" onChange="{{ g.flip }}" style="width: 18px; height: 18px; accent-color: #F2A33A"> {{ g.label }}</label>
+              </sc-for>
+            </div>
+            <div role="group" aria-label="Sound for the notes" style="display: flex; align-items: center; gap: 4px; padding: 4px; border-radius: 10px; background: #14161A">
+              <span style="padding: 0 6px; color: #A3A9B5">Sound</span>
+              <sc-for list="{{ sounds }}" as="v" hint-placeholder-count="2">
+                <button onClick="{{ v.pick }}" aria-pressed="{{ v.on }}" style="min-height: 36px; padding: 0 12px; border: 0; border-radius: 7px; background: {{ v.bg }}; color: #E8EAED">{{ v.label }}</button>
               </sc-for>
             </div>
           </div>
@@ -149,35 +156,23 @@
           let saved = null;
           try { saved = JSON.parse(localStorage.getItem('muse.transcribe')); } catch (e) { saved = null; }
           this.saved = saved && saved.names && saved.stage === 'review' ? saved : null;
-          return { inst: this.saved && this.saved.inst === 'piano' ? 'concert' : 'alto', pos: 0, playing: false, loop: false, countIn: true, click: true, notes: true, tempo: 100, sel: null, zoom: 1, exported: '' };
+          return { inst: this.saved && this.saved.inst === 'piano' ? 'concert' : 'alto', pos: 0, playing: false, loop: false, countIn: true, click: true, notes: true, tempo: 100, sel: null, zoom: 1, exported: '', sound: this.saved && this.saved.inst === 'piano' ? 'piano' : 'sax' };
         }
         mel() {
           return [[0, 1, 67], [1, 1, 70], [2, 2, 75], [4, 1, 74], [5, 1, 72], [6, 2, 67], [8, 1, 68], [9, 1, 72], [10, 1, 70], [11, 1, 68], [12, 2, 65], [14, 2, 74], [16, 1, 67], [17, 1, 70], [18, 2, 74], [20, 1, 72], [21, 1, 68], [22, 2, 67], [24, 1, 65], [25, 1, 68], [26, 1, 70], [27, 1, 74], [28, 4, 75]];
         }
         range() { const c = this.state.sel; return c ? [c.a * 4, (c.b + 1) * 4] : [0, 32]; }
-        now() { return this.ctx ? this.ctx.currentTime : performance.now() / 1000; }
+        now() { return window.MuseSound ? window.MuseSound.now() : performance.now() / 1000; }
         bps() { return 96 * this.state.tempo / 100 / 60; }
         componentWillUnmount() { this.stop(); }
-        blip(t, accent) {
-          const c = this.ctx, o = c.createOscillator(), g = c.createGain();
-          o.frequency.value = accent ? 1600 : 1000;
-          g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.25, t + 0.002); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.05);
-          o.connect(g); g.connect(c.destination); o.start(t); o.stop(t + 0.06);
-        }
-        tone(t, midi, len) {
-          const c = this.ctx, o = c.createOscillator(), g = c.createGain();
-          o.type = 'triangle'; o.frequency.value = 440 * Math.pow(2, (midi - 69) / 12);
-          g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.2, t + 0.015); g.gain.exponentialRampToValueAtTime(0.1, t + len * 0.6); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
-          o.connect(g); g.connect(c.destination); o.start(t); o.stop(t + len + 0.02);
-        }
         sched(b0, b1, aB, aT, bps, r) {
-          if (!this.ctx || b1 <= b0) return;
+          const sound = window.MuseSound;
+          if (!sound || b1 <= b0) return;
           const s = this.state, at = (b) => aT + (b - aB) / bps;
-          for (let n = Math.ceil(b0 - 1e-6); n < b1 - 1e-6; n++) if (s.click || n < r[0]) this.blip(at(n), ((n - r[0]) % 4 + 4) % 4 === 0);
-          if (s.notes) this.mel().forEach((m) => { if (m[0] >= b0 - 1e-6 && m[0] < b1 - 1e-6 && m[0] >= r[0]) this.tone(at(m[0]), m[2], m[1] / bps * 0.95); });
+          for (let n = Math.ceil(b0 - 1e-6); n < b1 - 1e-6; n++) if (s.click || n < r[0]) sound.click(at(n), ((n - r[0]) % 4 + 4) % 4 === 0);
+          if (s.notes) this.mel().forEach((m) => { if (m[0] >= b0 - 1e-6 && m[0] < b1 - 1e-6 && m[0] >= r[0]) sound.note(s.sound, m[2], at(m[0]), m[1] / bps * 0.92, 0.8); });
         }
         start() {
-          try { this.ctx = this.ctx || new (window.AudioContext || window.webkitAudioContext)(); if (this.ctx.state === 'suspended') this.ctx.resume(); } catch (e) { this.ctx = null; }
           const r = this.range();
           this.aB = r[0] - (this.state.countIn ? 4 : 0);
           this.aT = this.now() + 0.08;
@@ -185,7 +180,7 @@
           this.setState({ playing: true, pos: this.aB });
           this.timer = setInterval(() => this.tick(), 25);
         }
-        stop() { clearInterval(this.timer); this.timer = null; }
+        stop() { clearInterval(this.timer); this.timer = null; if (window.MuseSound) window.MuseSound.stopAll(); }
         tick() {
           const s = this.state, r = this.range(), bps = this.bps(), now = this.now();
           let pos = this.aB + (now - this.aT) * bps;
@@ -263,6 +258,7 @@
             sourceLabel: (saved ? 'From ' + saved.file : 'Sample lead sheet') + ' · read-only',
             insts: Object.keys(INST).map((k) => ({ label: INST[k].label, on: k === s.inst, bg: k === s.inst ? on.bg : off.bg, fg: k === s.inst ? on.fg : off.fg, pick: () => this.setState({ inst: k }) })),
             exports: [['PDF', '.pdf'], ['MusicXML', '.musicxml'], ['MIDI', '.mid']].map((x) => ({ label: s.exported === x[1] ? 'Saved ✓' : x[0], line: s.exported === x[1] ? '#F2A33A' : '#323742', pick: () => this.setState({ exported: x[1] }) })), exported: s.exported ? 'Saved ' + base + s.exported : '',
+            sounds: [['piano', 'Piano'], ['sax', 'Saxophone']].map((x) => ({ label: x[1], on: s.sound === x[0], bg: s.sound === x[0] ? '#323742' : 'transparent', pick: () => this.setState({ sound: x[0] }) })),
             toggles: [['countIn', 'Count-in'], ['click', 'Click'], ['notes', 'Play notes'], ['loop', 'Loop']].map((g) => ({ label: g[1], on: s[g[0]], flip: flip(g[0]) })),
             dots: [0, 1, 2, 3].map((i) => ({ bg: s.playing && i === beat ? (i === 0 ? '#F2A33A' : '#E8EAED') : 'transparent' })),
             writtenFor: 'Written for ' + cur.long, keyLabel: cur.key, bpm: bpm, tempoLabel: s.tempo + '% · ' + bpm + ' bpm',

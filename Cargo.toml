@@ -1,0 +1,21 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/muse-theory",
+    "crates/muse-audio",
+    "crates/muse-transcribe",
+    "crates/muse-cli",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.87"
+
+# Pitch tracking and MP3 decoding are far too slow unoptimised, so these are optimised even in
+# development and test builds.
+[profile.dev.package.muse-transcribe]
+opt-level = 3
+
+[profile.dev.package."*"]
+opt-level = 2
