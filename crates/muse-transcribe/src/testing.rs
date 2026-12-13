@@ -100,99 +100,277 @@ pub fn cents_between(a: f32, b: f32) -> f32 {
     1200.0 * (a / b).log2()
 }
 
+/// A note as it should be written, for checking the rhythm that is worked out.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct WrittenNote {
+    /// Where it starts, in twelfths of a beat from the start of bar 1.
+    pub tick: u32,
+    /// How long it is written, in twelfths of a beat: 12 is a quarter note, 6 an eighth.
+    pub ticks: u32,
+    /// Its pitch as a MIDI number.
+    pub midi: u8,
+}
+
+/// A phrase with both its sound and the way it should be written down.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Phrase {
+    /// The notes as played, with their real times.
+    pub notes: Vec<SynthNote>,
+    /// The same notes as written. Bars have four beats.
+    pub written: Vec<WrittenNote>,
+    /// The tempo it is played at.
+    pub beats_per_minute: f64,
+    /// When the first beat of bar 1 falls, in seconds.
+    pub first_beat: f64,
+}
+
 /// Eight bars of a swung jazz line in E♭ major at 140 beats a minute, in the alto's range.
 ///
 /// It has what a real solo has: swung eighth notes, slurred and tongued notes, the same note
 /// tongued several times, long notes (which get vibrato), a triplet, a run of sixteenth notes
 /// and rests. 39 notes in about 14 seconds.
 pub fn jazz_phrase() -> Vec<SynthNote> {
-    const LONG: f64 = 2.0 / 3.0;
-    const SHORT: f64 = 1.0 / 3.0;
-    let mut line = Line::new(140.0);
-
-    // Fm7
-    line.rest(1.0);
-    line.slurred(LONG, 72).slurred(SHORT, 68).slurred(LONG, 65);
-    line.tongued(SHORT, 68).slurred(LONG, 72).tongued(SHORT, 75);
-    // B♭7
-    line.slurred(LONG, 74).slurred(SHORT, 72).slurred(LONG, 70);
-    line.slurred(SHORT, 68).tongued(1.0, 65).rest(1.0);
-    // E♭maj7
-    line.tongued(2.0, 67);
-    line.tongued(LONG, 70)
-        .tongued(SHORT, 70)
-        .tongued(LONG, 70)
-        .tongued(SHORT, 67);
-    // C7
-    line.slurred(LONG, 64).slurred(SHORT, 67).slurred(LONG, 70);
-    line.slurred(SHORT, 73).tongued(2.0, 72);
-    // Fm7
-    line.slurred(SHORT, 65)
-        .slurred(SHORT, 68)
-        .slurred(SHORT, 72);
-    line.tongued(1.0, 75)
-        .rest(1.0)
-        .slurred(LONG, 72)
-        .tongued(SHORT, 68);
-    // B♭7
-    line.slurred(0.25, 58)
-        .slurred(0.25, 62)
-        .slurred(0.25, 65)
-        .slurred(0.25, 68);
-    line.slurred(0.25, 72)
-        .slurred(0.25, 70)
-        .slurred(0.25, 68)
-        .slurred(0.25, 65);
-    line.tongued(2.0, 62);
-    // E♭maj7
-    line.tongued(3.0, 63).rest(1.0);
-    line.tongued(1.0, 58).tongued(2.0, 51);
-    line.notes
+    jazz_phrase_at(140.0, 2.0 / 3.0).notes
 }
 
-/// Builds a line of notes from lengths in beats.
+/// The jazz phrase at any tempo and any amount of swing.
+///
+/// `offbeat` is where the second eighth note of each beat falls: 0.5 is straight, 2/3 is a full
+/// triplet swing.
+pub fn jazz_phrase_at(beats_per_minute: f64, offbeat: f64) -> Phrase {
+    use Length::{Beats, Long, Short, Sixteenth, Triplet};
+    let mut line = Line::new(beats_per_minute, offbeat);
+
+    // Fm7
+    line.rest(1);
+    line.slurred(Long, 72).slurred(Short, 68).slurred(Long, 65);
+    line.tongued(Short, 68).slurred(Long, 72).tongued(Short, 75);
+    // B♭7
+    line.slurred(Long, 74).slurred(Short, 72).slurred(Long, 70);
+    line.slurred(Short, 68).tongued(Beats(1), 65).rest(1);
+    // E♭maj7
+    line.tongued(Beats(2), 67);
+    line.tongued(Long, 70).tongued(Short, 70);
+    line.tongued(Long, 70).tongued(Short, 67);
+    // C7
+    line.slurred(Long, 64).slurred(Short, 67).slurred(Long, 70);
+    line.slurred(Short, 73).tongued(Beats(2), 72);
+    // Fm7
+    line.slurred(Triplet, 65)
+        .slurred(Triplet, 68)
+        .slurred(Triplet, 72);
+    line.tongued(Beats(1), 75).rest(1);
+    line.slurred(Long, 72).tongued(Short, 68);
+    // B♭7
+    for midi in [58, 62, 65, 68, 72, 70, 68, 65] {
+        line.slurred(Sixteenth, midi);
+    }
+    line.tongued(Beats(2), 62);
+    // E♭maj7
+    line.tongued(Beats(3), 63).rest(1);
+    line.tongued(Beats(1), 58).tongued(Beats(2), 51);
+    line.finish()
+}
+
+/// Sixteen bars of a plainer tune: quarter, half and straight eighth notes with a few rests,
+/// the kind of melody a ballad or a study has. 4 beats to the bar.
+pub fn plain_tune_at(beats_per_minute: f64) -> Phrase {
+    use Length::{Beats, Long, Short};
+    let mut line = Line::new(beats_per_minute, 0.5);
+    let scale = [63u8, 65, 67, 68, 70, 72, 74, 75];
+    for bar in 0..16usize {
+        let note = |step: usize| scale[(bar * 3 + step) % scale.len()];
+        match bar % 4 {
+            0 => {
+                line.tongued(Beats(1), note(0)).tongued(Beats(1), note(1));
+                line.slurred(Long, note(2)).tongued(Short, note(3));
+                line.tongued(Beats(1), note(4));
+            }
+            1 => {
+                line.tongued(Beats(2), note(0));
+                line.slurred(Long, note(1)).slurred(Short, note(2));
+                line.slurred(Long, note(3)).tongued(Short, note(4));
+            }
+            2 => {
+                line.tongued(Beats(1), note(0));
+                line.slurred(Long, note(1)).tongued(Short, note(2));
+                line.tongued(Beats(2), note(3));
+            }
+            _ => {
+                line.tongued(Beats(3), note(0)).rest(1);
+            }
+        }
+    }
+    line.finish()
+}
+
+/// Eight bars of a syncopated line: most of its long notes start on the second eighth note of
+/// a beat and are held over the next beat or the bar line, as jazz phrases are. This is the
+/// hard case for finding the beat, since the longest notes are the ones off it.
+pub fn syncopated_phrase_at(beats_per_minute: f64, offbeat: f64) -> Phrase {
+    use Length::{Beats, FromOffbeat, Long, Short, ToOffbeat, Triplet};
+    let mut line = Line::new(beats_per_minute, offbeat);
+    // Bar 1, ending with a note pushed ahead of bar 2.
+    line.rest(1);
+    line.slurred(Long, 70).tongued(Short, 72);
+    line.tongued(ToOffbeat(1), 75).tongued(FromOffbeat(1), 74);
+    // Bar 2, from beat 2.
+    line.slurred(Long, 72).slurred(Short, 70);
+    line.slurred(Long, 67).tongued(FromOffbeat(1), 70);
+    // Bar 3.
+    line.tongued(Beats(1), 68)
+        .slurred(Long, 67)
+        .tongued(Short, 65);
+    line.tongued(ToOffbeat(1), 63).tongued(Short, 65);
+    // Bar 4.
+    line.slurred(Long, 67).tongued(FromOffbeat(1), 70);
+    line.tongued(Beats(1), 67).rest(1);
+    // Bar 5, running into bar 6.
+    line.rest(1);
+    line.slurred(Long, 62)
+        .slurred(Short, 65)
+        .slurred(Long, 68)
+        .slurred(Short, 72);
+    line.slurred(Long, 74).tongued(FromOffbeat(1), 75);
+    // Bar 6, from beat 2, running into bar 7.
+    line.slurred(Triplet, 74)
+        .slurred(Triplet, 72)
+        .slurred(Triplet, 70);
+    line.slurred(Long, 68).slurred(Short, 67);
+    line.slurred(Long, 65).tongued(FromOffbeat(2), 63);
+    // Bar 7, from beat 3, running into bar 8.
+    line.slurred(Long, 65).tongued(Short, 67);
+    line.slurred(Long, 70).tongued(FromOffbeat(1), 67);
+    // Bar 8, from beat 2.
+    line.tongued(Beats(2), 63);
+    line.finish()
+}
+
+/// Sixteen bars of a waltz: three beats to the bar, straight eighth notes.
+pub fn waltz_at(beats_per_minute: f64) -> Phrase {
+    use Length::{Beats, Long, Short};
+    let mut line = Line::new(beats_per_minute, 0.5);
+    let scale = [63u8, 65, 67, 68, 70, 72, 74, 75];
+    for bar in 0..16usize {
+        let note = |step: usize| scale[(bar * 2 + step) % scale.len()];
+        match bar % 4 {
+            0 => {
+                line.tongued(Beats(2), note(0)).tongued(Beats(1), note(1));
+            }
+            1 => {
+                line.tongued(Beats(1), note(2));
+                line.slurred(Long, note(3)).tongued(Short, note(2));
+                line.tongued(Beats(1), note(1));
+            }
+            2 => {
+                line.tongued(Beats(2), note(0));
+                line.slurred(Long, note(1)).tongued(Short, note(2));
+            }
+            _ => {
+                line.tongued(Beats(3), note(1));
+            }
+        }
+    }
+    line.finish()
+}
+
+/// How long a note in a [`Line`] is.
+#[derive(Debug, Clone, Copy)]
+enum Length {
+    /// The first eighth note of a beat: long when swung.
+    Long,
+    /// The second eighth note of a beat: short when swung.
+    Short,
+    /// One of three equal notes in a beat.
+    Triplet,
+    /// One of four equal notes in a beat.
+    Sixteenth,
+    /// A whole number of beats.
+    Beats(u32),
+    /// From a beat to the second eighth note of a later beat: `ToOffbeat(1)` is a dotted
+    /// quarter note.
+    ToOffbeat(u32),
+    /// From the second eighth note of a beat, through the given number of whole beats.
+    FromOffbeat(u32),
+}
+
+/// Builds a phrase from note lengths, keeping track of both the real time and the written one.
 struct Line {
     seconds_per_beat: f64,
-    at: f64,
+    offbeat: f64,
+    /// The real time, in beats from the start of bar 1.
+    beat: f64,
+    /// The written time, in twelfths of a beat from the start of bar 1.
+    tick: u32,
     notes: Vec<SynthNote>,
+    written: Vec<WrittenNote>,
 }
 
 impl Line {
     /// How long before the next note a tongued note stops, in seconds.
     const TONGUE_GAP: f64 = 0.035;
+    /// When bar 1 starts, in seconds.
+    const LEAD_IN: f64 = 0.3;
 
-    fn new(beats_per_minute: f64) -> Line {
+    fn new(beats_per_minute: f64, offbeat: f64) -> Line {
         Line {
             seconds_per_beat: 60.0 / beats_per_minute,
-            at: 0.3,
+            offbeat,
+            beat: 0.0,
+            tick: 0,
             notes: Vec::new(),
+            written: Vec::new(),
         }
     }
 
-    fn rest(&mut self, beats: f64) -> &mut Line {
-        self.at += beats * self.seconds_per_beat;
+    fn rest(&mut self, beats: u32) -> &mut Line {
+        self.beat += f64::from(beats);
+        self.tick += 12 * beats;
         self
     }
 
     /// A note that runs straight into the next one.
-    fn slurred(&mut self, beats: f64, midi: u8) -> &mut Line {
-        let seconds = beats * self.seconds_per_beat;
-        self.notes
-            .push(SynthNote::new(self.at, seconds, f32::from(midi)));
-        self.at += seconds;
-        self
+    fn slurred(&mut self, length: Length, midi: u8) -> &mut Line {
+        self.add(length, midi, 0.0)
     }
 
     /// A note that stops just before the next one starts.
-    fn tongued(&mut self, beats: f64, midi: u8) -> &mut Line {
-        let seconds = beats * self.seconds_per_beat;
+    fn tongued(&mut self, length: Length, midi: u8) -> &mut Line {
+        self.add(length, midi, Line::TONGUE_GAP)
+    }
+
+    fn add(&mut self, length: Length, midi: u8, gap: f64) -> &mut Line {
+        let (played, ticks) = match length {
+            Length::Long => (self.offbeat, 6),
+            Length::Short => (1.0 - self.offbeat, 6),
+            Length::Triplet => (1.0 / 3.0, 4),
+            Length::Sixteenth => (0.25, 3),
+            Length::Beats(beats) => (f64::from(beats), 12 * beats),
+            Length::ToOffbeat(beats) => (f64::from(beats) + self.offbeat, 12 * beats + 6),
+            Length::FromOffbeat(beats) => (f64::from(beats) + 1.0 - self.offbeat, 12 * beats + 6),
+        };
         self.notes.push(SynthNote::new(
-            self.at,
-            seconds - Line::TONGUE_GAP,
+            Line::LEAD_IN + self.beat * self.seconds_per_beat,
+            played * self.seconds_per_beat - gap,
             f32::from(midi),
         ));
-        self.at += seconds;
+        self.written.push(WrittenNote {
+            tick: self.tick,
+            ticks,
+            midi,
+        });
+        self.beat += played;
+        self.tick += ticks;
         self
+    }
+
+    fn finish(self) -> Phrase {
+        Phrase {
+            notes: self.notes,
+            written: self.written,
+            beats_per_minute: 60.0 / self.seconds_per_beat,
+            first_beat: Line::LEAD_IN,
+        }
     }
 }
 
@@ -449,6 +627,40 @@ mod tests {
         }
         // The alto sounds from D♭3 (49) to about A♭5 (80).
         assert!(phrase.iter().all(|note| (49.0..=80.0).contains(&note.midi)));
+    }
+
+    #[test]
+    fn a_phrase_keeps_its_written_rhythm_at_any_tempo_and_swing() {
+        let swung = jazz_phrase_at(140.0, 2.0 / 3.0);
+        let straight = jazz_phrase_at(96.0, 0.5);
+        assert_eq!(swung.notes, jazz_phrase());
+        assert_eq!(swung.written, straight.written);
+        assert_eq!(swung.written.len(), swung.notes.len());
+        // The first note is on beat 2 of bar 1 and the last ends a beat before bar 8 does.
+        assert_eq!(swung.written[0].tick, 12);
+        let last = swung.written[swung.written.len() - 1];
+        assert_eq!(last.tick + last.ticks, 8 * 48 - 12);
+        // Swung, the second note comes two thirds of a beat after the first; straight, half.
+        let gap = |phrase: &Phrase| phrase.notes[1].start - phrase.notes[0].start;
+        assert!((gap(&swung) - 2.0 / 3.0 * 60.0 / 140.0).abs() < 1e-9);
+        assert!((gap(&straight) - 0.5 * 60.0 / 96.0).abs() < 1e-9);
+
+        let tune = plain_tune_at(100.0);
+        let last = tune.written[tune.written.len() - 1];
+        assert_eq!(last.tick + last.ticks, 16 * 48 - 12);
+
+        // The syncopated phrase ends a beat before bar 8 does, and the waltz fills 16 bars of
+        // three. Both stay in time however the eighth notes are swung.
+        for offbeat in [0.5, 0.64] {
+            let phrase = syncopated_phrase_at(120.0, offbeat);
+            let last = phrase.written[phrase.written.len() - 1];
+            assert_eq!(last.tick + last.ticks, 8 * 48 - 12);
+            let ends = phrase.notes[phrase.notes.len() - 1].start - phrase.first_beat;
+            assert!((ends - 29.0 * 0.5).abs() < 1e-9, "{ends}");
+        }
+        let waltz = waltz_at(120.0);
+        let last = waltz.written[waltz.written.len() - 1];
+        assert_eq!(last.tick + last.ticks, 16 * 36);
     }
 
     #[test]

@@ -17,7 +17,7 @@ screen, Chords. The Transcribe and Score screens are placeholders. This reposito
   transposing instruments and jazz chord suggestions, with no dependencies.
 - [crates/muse-audio](crates/muse-audio/): reads an MP3 into samples.
 - [crates/muse-transcribe](crates/muse-transcribe/): follows the pitch of a recording of one
-  instrument and turns it into notes.
+  instrument, turns it into notes, and works out the beat and each note's value.
 - [crates/muse-cli](crates/muse-cli/): the `muse` command-line tool built on these.
 - [app/src-tauri](app/src-tauri/): the application. A Tauri 2 shell whose commands hand the
   window everything it shows, straight from `muse-theory`.
@@ -81,9 +81,25 @@ Put an MP3 of an alto saxophone playing alone in this folder (MP3s are ignored b
 cargo run --release -p muse-cli -- detect solo.mp3 --midi solo.mid
 ```
 
-It lists each note with its time, at sounding pitch and as written for the alto, and saves a
-MIDI file to listen to. Times are in seconds: working out the beat and the bars comes later.
-So far this has only been checked against test recordings whose notes are known, not against
-a real performance; see section 7.2 of the design document for the results.
+It lists each note at sounding pitch and as written for the alto, with the bar and beat it
+falls on and its note value (quarter, eighth, triplet eighth, 16th and so on), and saves a
+MIDI file of what was played to listen to. The tempo, whether the eighth notes are swung and
+where the bars fall are worked out from the notes.
+
+Some of that only a listener can settle. If the tempo comes out at half or double speed, or
+the bar lines are a beat or two out, give them:
+
+```bash
+cargo run --release -p muse-cli -- detect solo.mp3 --tempo 132 --downbeat 2.4 --score-midi solo-score.mid
+```
+
+`--downbeat` is the time in seconds of the first beat of any bar, `--beats-per-bar` sets a
+time signature other than four beats, and `--feel swing` or `--feel straight` overrides the
+swing that was measured. `--score-midi` saves the notes on the beat at the tempo found; open
+that file in a notation program to see the rhythm as sheet music.
+
+So far this has only been checked against test recordings whose notes and rhythm are known,
+not against a real performance; see sections 7.2, 7.4 and 7.5 of the design document for the
+results.
 
 `cargo run -p muse-cli -- --help` lists every command, and `cargo test --workspace` runs the tests.
