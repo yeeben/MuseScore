@@ -1,10 +1,14 @@
 [workspace]
-resolver = "2"
+# Resolver 3 only picks dependency versions that build with the `rust-version` below. The
+# newest Tauri needs a newer Rust than that, so this is what keeps `cargo update` from
+# choosing a version this toolchain cannot compile.
+resolver = "3"
 members = [
     "crates/muse-theory",
     "crates/muse-audio",
     "crates/muse-transcribe",
     "crates/muse-cli",
+    "app/src-tauri",
 ]
 
 [workspace.package]

@@ -1,13 +1,13 @@
 # MuseScore
 
-Muse is a planned desktop application for studying and practising music: it shows and plays
-scores with a metronome, names and suggests chords on a piano keyboard, displays recordings as
-spectrograms, and transcribes an MP3 of a single piano or alto saxophone into a lead sheet with
-chord symbols above the bars. It will be a Tauri application with its core written in Rust.
+Muse is a desktop application for studying and practising music. When finished it will show and
+play scores with a metronome, name and suggest chords on a piano keyboard, display recordings as
+spectrograms, and transcribe an MP3 of a single piano or alto saxophone into a lead sheet with
+chord symbols above the bars. It is a Tauri application with its core written in Rust.
 
-Two pieces are built, both used from the command line: the music theory library, and note
-detection for an MP3 of an alto saxophone. The application itself is not started. This
-repository holds:
+Three pieces are built: the music theory library, note detection for an MP3 of an alto
+saxophone (both usable from the command line), and the application window with its first
+screen, Chords. The Transcribe and Score screens are placeholders. This repository holds:
 
 - [DESIGN.md](DESIGN.md): the design document, covering feasibility, architecture, each feature
   and the order of work.
@@ -19,6 +19,41 @@ repository holds:
 - [crates/muse-transcribe](crates/muse-transcribe/): follows the pitch of a recording of one
   instrument and turns it into notes.
 - [crates/muse-cli](crates/muse-cli/): the `muse` command-line tool built on these.
+- [app/src-tauri](app/src-tauri/): the application. A Tauri 2 shell whose commands hand the
+  window everything it shows, straight from `muse-theory`.
+- [app/ui](app/ui/): what the window draws. Plain HTML, CSS and JavaScript with no build step
+  and no music logic of its own.
+
+## Running the app
+
+```bash
+cargo run -p muse-app
+```
+
+This builds the app and opens the Muse window on the Chords screen. It needs Rust 1.87 or newer
+and, on macOS, the Xcode command-line tools; nothing else has to be installed. The first build
+compiles Tauri and takes a few minutes.
+
+On the Chords screen you can:
+
+- click piano keys to name the chord they make, in the key you choose;
+- build a chord from a root, a quality and a voicing (inversions, shell, rootless A and B, two
+  hands), shown with the left hand in blue and the right in amber;
+- collect a progression with roman numerals, play it, or start from a ii–V–I, a turnaround or
+  a jazz blues;
+- see what could come next, with the reason for each suggestion.
+
+The files in `app/ui` are built into the app, so after changing one, run the command again.
+
+The Tauri command-line tool is optional and only needed for two things: `cargo tauri dev`,
+which reloads the window when a file in `app/ui` changes, and `cargo tauri build`, which makes
+`Muse.app`. Both are run from `app/src-tauri`. To get the tool:
+
+```bash
+cargo install tauri-cli --version "^2" --locked
+```
+
+Neither of those two commands has been tried on this project yet.
 
 ## Trying the command-line tool
 

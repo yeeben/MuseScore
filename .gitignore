@@ -5,3 +5,6 @@
 
 # Rust build output
 /target/
+
+# Schemas Tauri writes for editors on every build
+/app/src-tauri/gen/

@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Muse</title>
+    <link rel="stylesheet" href="styles.css">
+    <script type="module" src="main.js"></script>
+  </head>
+  <body>
+    <div class="app">
+      <nav class="nav" aria-label="Views">
+        <div class="brand">Muse</div>
+        <button type="button" class="nav-item" data-view="transcribe">Transcribe <span class="tag">Not built yet</span></button>
+        <button type="button" class="nav-item" data-view="score">Score <span class="tag">Not built yet</span></button>
+        <button type="button" class="nav-item" data-view="chords">Chords</button>
+      </nav>
+
+      <main class="view" id="view-transcribe" hidden>
+        <header class="view-header">
+          <h1>Transcribe</h1>
+          <span class="tag">Not built yet</span>
+        </header>
+        <section class="panel placeholder">
+          <p>This screen will take an MP3 of a solo piano or alto saxophone, show it as a spectrogram, find the notes and write a lead sheet with chord symbols. Notes, bar lines and chords will be corrected here before the score is engraved.</p>
+          <p>Finding the notes in an alto saxophone recording already works from the command line, with <code>muse detect</code>. The screen itself comes with phases 5 to 8 of the design document.</p>
+        </section>
+      </main>
+
+      <main class="view" id="view-score" hidden>
+        <header class="view-header">
+          <h1>Score</h1>
+          <span class="tag">Not built yet</span>
+        </header>
+        <section class="panel placeholder">
+          <p>This screen will show a read-only lead sheet with chord symbols, written for the instrument you choose (concert pitch, alto saxophone and others), with a metronome, a moving cursor and looping over the bars you select.</p>
+          <p>It comes with phase 4 of the design document.</p>
+        </section>
+      </main>
+
+      <main class="view" id="view-chords" hidden>
+        <header class="view-header">
+          <h1>Chords</h1>
+          <div class="key-picker" role="group" aria-label="Key">
+            <span class="muted pad">Key</span>
+            <span class="pill-row" id="key-pills"></span>
+            <span class="muted pad">major</span>
+          </div>
+        </header>
+        <p class="error" id="error" role="alert" hidden></p>
+
+        <div class="columns">
+          <div class="column-main">
+            <section class="panel" aria-label="Chord identification">
+              <div class="reading">
+                <div class="chord-name" id="chord-name" aria-live="polite">—</div>
+                <div class="numeral" id="chord-numeral"></div>
+                <div class="muted reading-note" id="chord-note"></div>
+              </div>
+              <div class="tones" id="tones"></div>
+              <div class="keyboard-scroll">
+                <div class="keyboard" id="keyboard"></div>
+              </div>
+              <div class="actions">
+                <button type="button" class="button primary" id="play-keys">Play</button>
+                <button type="button" class="button strong" id="add-current">Add to progression</button>
+                <button type="button" class="button" id="clear-keys">Clear keys</button>
+                <span class="muted" id="key-hint"></span>
+                <span class="range-picker" role="group" aria-label="Keyboard range">
+                  <button type="button" class="pill small" id="range-middle">C2 to C7</button>
+                  <button type="button" class="pill small" id="range-full">88 keys</button>
+                </span>
+              </div>
+            </section>
+
+            <section class="panel" aria-label="Build a chord">
+              <h2>Show a chord on the keys</h2>
+              <div class="pill-row" role="group" aria-label="Root" id="root-pills"></div>
+              <div class="pill-row" role="group" aria-label="Quality" id="quality-pills"></div>
+              <div class="pill-row" role="group" aria-label="Voicing" id="voicing-pills"></div>
+              <p class="muted" id="voicing-note"></p>
+            </section>
+          </div>
+
+          <aside class="column-side">
+            <section class="panel" aria-label="Progression">
+              <h2>Progression</h2>
+              <p class="muted" id="progression-empty">Nothing yet. Add the chord on the keyboard, pick a suggestion, or start from a common pattern.</p>
+              <div class="pill-row" id="progression"></div>
+              <div class="pill-row" id="progression-actions">
+                <button type="button" class="button primary" id="play-progression">Play</button>
+                <button type="button" class="button" id="remove-last">Remove last</button>
+                <button type="button" class="button" id="clear-progression">Clear</button>
+              </div>
+              <div class="pill-row presets">
+                <span class="muted">Start from</span>
+                <span class="pill-row" id="presets"></span>
+              </div>
+            </section>
+
+            <section class="panel" aria-label="Suggested next chords">
+              <h2 id="suggestions-title">Suggested starting chords</h2>
+              <div class="suggestions" id="suggestions"></div>
+              <p class="muted small-print">Jazz rules: ii–V–I, secondary dominants, tritone substitutes and borrowed chords.</p>
+            </section>
+          </aside>
+        </div>
+      </main>
+    </div>
+  </body>
+</html>

@@ -1,8 +1,9 @@
 # Muse — Design Document
 
-**Status:** Draft 5. Implemented so far: phase 1 (`muse-theory` and the `muse` command-line
-tool) and the alto saxophone half of phase 6 (note detection from an MP3, from the command
-line). The application itself is not started.
+**Status:** Draft 6. Implemented so far: phase 1 (`muse-theory` and the `muse` command-line
+tool), phase 2 (the application window with the keyboard visualiser and the chord views) and
+the alto saxophone half of phase 6 (note detection from an MP3, from the command line). In
+the application, the Transcribe and Score screens are placeholders.
 **Last updated:** 2026-12-13
 **Mockups:** interactive mockups of the Transcribe, Score and Chords screens are in
 [`mockups/`](mockups/README.md).
@@ -26,6 +27,9 @@ chord symbols above the bars. It is a Tauri application with its core written in
 | Piano keyboard | A visualiser. Keys can be clicked to choose notes for chord identification; there is no MIDI input and no recording from it. |
 | Style | Jazz. Swing is the expected rhythm, seventh chords are the default chord type, and chord suggestions favour jazz moves. |
 | Removed | Instrument isolation; whole-song heatmap and comparison; MIDI keyboard input. |
+
+**Changes in draft 6:** phase 2 is built (section 9). Sections 4, 5.5 and 5.7 record how the
+application shell, the chord views and the keyboard turned out.
 
 **Changes in draft 5:** the style is decided as jazz (sections 5.6, 7.5 and 7.7); phase 1 is
 built (section 9); alto saxophone note detection is built and section 7.2 records how it
@@ -147,6 +151,24 @@ muse/
 
 Dependencies: `muse-theory` depends on nothing. `muse-score` uses `muse-theory`.
 `muse-analysis` uses `muse-audio`. `muse-transcribe` uses all four. The app uses everything.
+
+**As built (2026-12-13).** `app/src-tauri` is the crate `muse-app`, run with
+`cargo run -p muse-app`. Three things were settled in building it:
+
+- **The front end is plain HTML, CSS and JavaScript modules** in `app/ui`, with no framework,
+  no package manager and no build step. The web view holds no logic, so there is little for a
+  framework to manage, and nothing but Rust is needed to build the app. The files are built
+  into the binary. If the score and spectrogram views outgrow this, a framework can be added
+  then.
+- **Every music fact the window shows comes from a Tauri command.** The commands
+  (`keyboard`, `chord_options`, `identify_chord`, `build_chord`, `roman_numerals`,
+  `suggest_chords`) are thin wrappers over functions in `app/src-tauri/src/chords.rs`, which
+  call `muse-theory`. The front end stores a chord as the pitch class of its root and its
+  quality, and asks Rust how to spell it, so a progression is respelled when the key changes.
+- **Tauri is pinned to the newest version that builds with Rust 1.87**, the version the
+  workspace declares (that is Tauri 2.11; the current release, 2.13, needs Rust 1.92). The workspace uses Cargo's
+  resolver 3 so that updating dependencies keeps to that rule. Raising `rust-version` and
+  running `cargo update` moves to the current Tauri.
 
 ```
  MP3 file chosen by the user                                         muse-audio
@@ -274,6 +296,19 @@ Pick root, quality, extensions and inversion; the keyboard visualiser lights the
 - Sequence several chords into a progression and step through them. This is also the input to the
   suggestion engine.
 
+**As built (2026-12-13).** The Chords screen has both chord views on one keyboard. The builder
+offers sixteen qualities, jazz chords first; identification knows every quality in
+`muse-theory`. The voicings are the library's own, which differ a little from the mockup: a
+rootless voicing or shell is given to the left hand, and the two-hand voicing puts the root and
+seventh in the left hand and every other chord tone in the right. A voicing the chord does not
+have (a shell of a triad) is greyed out. Three progressions can be started from: a ii–V–I, a
+turnaround and a twelve-bar jazz blues. The key selector offers the twelve major keys; minor
+keys work in the commands but have no button yet.
+
+Chords are played by a synthesised piano in the web view, carried over from the mockups. This
+is a stand-in and the one place the web view does more than draw: playback moves to
+`muse-audio` and a sampled piano in phase 3.
+
 ### 5.6 Chord suggestion engine
 
 Given a key and the progression so far, rank candidates for the next chord. Three layers, each
@@ -318,6 +353,13 @@ One on-screen keyboard, used everywhere, whose job is to show notes.
 
 **Decided (2026-12-12):** keys can be clicked to toggle notes on and off for chord
 identification. That is the only input the keyboard takes.
+
+**As built (2026-12-13).** The first two rows of the table are built. The keyboard opens on C2
+to C7, which holds every voicing the chord builder produces (a test checks this), and a button
+switches to all 88 keys, which scroll sideways when the window is narrow. This fixed pair of
+ranges stands in for "zoom to the range in use": a keyboard that resizes as keys are clicked
+would move the keys under the pointer. Left-hand keys are blue and right-hand keys amber; keys
+chosen by clicking are amber.
 
 ---
 
@@ -613,7 +655,7 @@ model is dropped on import, which is acceptable for a viewer and worth stating p
 | Phase | Deliverable | Depends on |
 |-------|-------------|------------|
 | 1 | `muse-theory` and `muse-cli`: chord identification, chord spelling, voicings, rule-based suggestions, with thorough tests. **Done (2026-12-13).** | Nothing |
-| 2 | Tauri app shell with the keyboard visualiser and both chord views. | 1 |
+| 2 | Tauri app shell with the keyboard visualiser and both chord views. **Done (2026-12-13)**: the Chords screen works against `muse-theory`; Transcribe and Score are placeholders in the navigation. | 1 |
 | 3 | `muse-audio`: MP3 decoding, playback, sampler, free-running metronome. MP3 decoding is done (2026-12-13), brought forward for phase 6. | 2 |
 | 4 | `muse-score` and the read-only score view with chord symbols; instrument-key selector; metronome looping and cursor; PDF export. | 3 |
 | 5 | `muse-analysis` and the spectrogram view, with playback cursor. | 3 |

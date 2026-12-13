@@ -1,7 +1,9 @@
 # Muse interactive mockups
 
 Clickable mockups of the three main screens described in [DESIGN.md](../DESIGN.md). They show
-how the application is meant to behave; none of the real audio analysis or engraving exists yet.
+how the application is meant to behave. The Chords screen has since been built for real (see
+the main [README](../README.md)); the other two are still mockups only, and none of the real
+audio analysis or engraving is behind them.
 
 | File | Screen | What you can try |
 |------|--------|------------------|
