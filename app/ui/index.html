@@ -22,7 +22,7 @@
           <span class="muted" id="tr-file"></span>
           <button type="button" class="button" id="tr-change" hidden>Change file</button>
           <span class="spacer"></span>
-          <button type="button" class="button primary" id="tr-engrave" hidden>Engrave lead sheet</button>
+          <button type="button" class="button primary" id="tr-engrave" hidden>Show chord chart</button>
         </header>
         <p class="error" id="tr-error" role="alert" hidden></p>
 
@@ -152,17 +152,17 @@
           <span class="spacer"></span>
           <div class="pill-row" id="sc-exports" hidden>
             <button type="button" class="button" id="sc-save-musicxml">Save MusicXML</button>
-            <button type="button" class="button" id="sc-save-midi">Save MIDI</button>
+            <button type="button" class="button" id="sc-save-text">Save as text</button>
             <button type="button" class="button" id="sc-print">Print or save PDF</button>
           </div>
         </header>
         <p class="error" id="sc-error" role="alert" hidden></p>
         <p class="muted" id="sc-status" role="status" hidden></p>
 
-        <section class="panel choose" id="sc-empty" aria-label="No score yet">
+        <section class="panel choose" id="sc-empty" aria-label="No chart yet">
           <div>
-            <h2 class="large">No lead sheet yet</h2>
-            <p class="muted" id="sc-empty-why">The lead sheet is engraved from a transcription. Open a recording in Transcribe, correct its notes and its beat, and come back.</p>
+            <h2 class="large">No chord chart yet</h2>
+            <p class="muted" id="sc-empty-why">The chord chart is worked out from a recording. Open one in Transcribe and come back.</p>
           </div>
           <div class="actions">
             <button type="button" class="button primary" id="sc-to-transcribe">Go to Transcribe</button>
@@ -175,27 +175,41 @@
               <button type="button" class="button primary" id="sc-play">Play</button>
               <span class="beat-dots" id="sc-dots" aria-hidden="true"></span>
               <span class="position wide" id="sc-position">Bar 1, beat 1</span>
-              <span class="stepper">
-                <span class="muted">Tempo</span>
-                <button type="button" class="pill small" id="sc-tempo-down" aria-label="Slower">−</button>
-                <span class="value wide" id="sc-tempo">100%</span>
-                <button type="button" class="pill small" id="sc-tempo-up" aria-label="Faster">+</button>
-              </span>
-              <label class="check"><input type="checkbox" id="sc-metronome" checked> Metronome</label>
-              <label class="check"><input type="checkbox" id="sc-tune" checked> Play the tune</label>
+              <label class="check"><input type="checkbox" id="sc-recording" checked> Recording</label>
+              <label class="check"><input type="checkbox" id="sc-chords"> Chords</label>
+              <label class="check"><input type="checkbox" id="sc-click"> Click</label>
               <label class="check"><input type="checkbox" id="sc-count-in"> Count in</label>
-            </div>
-            <div class="actions">
               <label class="check"><input type="checkbox" id="sc-loop"> Loop bars</label>
               <span class="stepper">
                 <input type="number" class="number" id="sc-loop-from" min="1" value="1" aria-label="First bar of the loop">
                 <span class="muted">to</span>
                 <input type="number" class="number" id="sc-loop-to" min="1" value="4" aria-label="Last bar of the loop">
               </span>
+            </div>
+            <div class="actions grid-controls">
               <span class="stepper">
                 <label class="muted" for="sc-key">Key</label>
                 <select id="sc-key"></select>
               </span>
+              <label class="check"><input type="checkbox" id="sc-numerals"> Roman numerals</label>
+              <span class="stepper">
+                <span class="muted">Tempo</span>
+                <span class="value" id="sc-tempo">–</span>
+                <button type="button" class="pill small" id="sc-other-tempo" hidden></button>
+              </span>
+              <span class="stepper">
+                <span class="muted">Beats in a bar</span>
+                <button type="button" class="pill small" id="sc-beats-down" aria-label="Fewer beats in a bar">−</button>
+                <strong id="sc-beats">4</strong>
+                <button type="button" class="pill small" id="sc-beats-up" aria-label="More beats in a bar">+</button>
+              </span>
+              <span class="stepper">
+                <span class="muted">Bar line</span>
+                <button type="button" class="pill small" id="sc-bar-earlier" title="Start every bar one beat earlier">◀ a beat</button>
+                <button type="button" class="pill small" id="sc-bar-later" title="Start every bar one beat later">a beat ▶</button>
+              </span>
+              <button type="button" class="pill small" id="sc-work-out" hidden>Work it out again</button>
+              <span class="spacer"></span>
               <span class="range-picker" role="group" aria-label="Zoom">
                 <button type="button" class="pill small" id="sc-zoom-out" aria-label="Smaller">−</button>
                 <button type="button" class="pill small" id="sc-zoom-in" aria-label="Larger">+</button>
@@ -204,20 +218,26 @@
             <p class="muted" id="sc-summary"></p>
           </section>
 
-          <section class="sheet" id="sc-sheet" aria-label="Lead sheet">
-            <p class="sheet-note" id="sc-sheet-note" hidden></p>
-            <div class="sheet-pages" id="sc-pages"></div>
+          <section class="sheet" id="sc-sheet" aria-label="Chord chart">
+            <div class="chart-page" id="sc-page">
+              <h2 class="chart-title" id="sc-title"></h2>
+              <p class="chart-facts" id="sc-facts"></p>
+              <div class="chart-bars" id="sc-bars"></div>
+            </div>
           </section>
 
-          <section class="panel" aria-label="Keyboard">
+          <section class="panel" aria-label="The chord of this bar">
             <div class="actions">
-              <span class="muted">Sounding <strong class="sounding" id="sc-sounding">–</strong></span>
-              <span class="muted">Written <strong class="sounding written" id="sc-written">–</strong></span>
-              <span class="muted small-print">The keyboard always shows the note that sounds, whichever instrument the page is written for.</span>
+              <span class="muted" id="sc-bar-name">Bar 1</span>
+              <span class="pill-row" id="sc-readings" role="group" aria-label="The chord and what else it could be"></span>
+              <span class="muted" id="sc-bar-facts"></span>
+              <span class="spacer"></span>
+              <button type="button" class="button" id="sc-to-chords">Open in Chords</button>
             </div>
             <div class="keyboard-scroll">
               <div class="keyboard" id="sc-keyboard"></div>
             </div>
+            <p class="muted small-print">The keyboard always shows the chord that sounds, whichever instrument the chart is written for. Blue keys are the left hand, amber the right.</p>
           </section>
         </div>
       </main>

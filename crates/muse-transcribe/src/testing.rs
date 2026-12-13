@@ -374,6 +374,126 @@ impl Line {
     }
 }
 
+/// How a chord progression is played for [`chord_recording`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Playing {
+    /// A walking bass, a note to a beat from the root, and each chord struck twice a bar in
+    /// block position.
+    Band,
+    /// One instrument alone, running up and down each chord in eighth notes.
+    Line,
+}
+
+/// A recording of a chord progression whose chords are known.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ChordRecording {
+    /// The sound.
+    pub sound: Vec<f32>,
+    /// Samples a second.
+    pub sample_rate: u32,
+    /// When the first beat of the first bar falls, in seconds.
+    pub first_beat: f64,
+}
+
+/// Plays one chord to each bar of four beats, at a steady tempo, on the synthetic
+/// instrument. The chords are symbols such as `Dm7` and must be ones `muse-theory` reads.
+///
+/// # Panics
+///
+/// Panics if a symbol cannot be read.
+pub fn chord_recording(chords: &[&str], beats_per_minute: f64, playing: Playing) -> ChordRecording {
+    use muse_theory::{voice, Chord, VoicingKind};
+
+    let sample_rate = 22_050;
+    let first_beat = 0.3;
+    let beat = 60.0 / beats_per_minute;
+    let voice_of = SaxLike::plain(sample_rate);
+    // Each line is one voice: notes in time order that never overlap.
+    let mut lines: Vec<Vec<SynthNote>> = Vec::new();
+    let mut add = |line: usize, start: f64, beats: f64, midi: i32, level: f32| {
+        if lines.len() <= line {
+            lines.resize(line + 1, Vec::new());
+        }
+        lines[line].push(SynthNote {
+            start,
+            seconds: beats * beat,
+            midi: midi as f32,
+            level,
+        });
+    };
+
+    for (bar, symbol) in chords.iter().enumerate() {
+        let chord: Chord = symbol
+            .parse()
+            .unwrap_or_else(|_| panic!("'{symbol}' is not a chord"));
+        let start = first_beat + bar as f64 * 4.0 * beat;
+        let tones: Vec<i32> = voice(&chord, VoicingKind::Block)
+            .expect("every chord has a block voicing")
+            .notes()
+            .iter()
+            .map(|note| i32::from(note.pitch.midi()))
+            .collect();
+        let root = i32::from(chord.root().pitch_class().value());
+        match playing {
+            Playing::Band => {
+                // A walking bass, a note to a beat: root, third, fifth, third.
+                let third = tones.get(1).map_or(root + 4, |tone| tone.rem_euclid(12));
+                let fifth = tones.get(2).map_or(root + 7, |tone| tone.rem_euclid(12));
+                for (step, name) in [root, third, fifth, third].into_iter().enumerate() {
+                    let level = if step == 0 { 0.5 } else { 0.4 };
+                    add(0, start + step as f64 * beat, 0.9, 36 + name % 12, level);
+                }
+                for (index, &tone) in tones.iter().enumerate() {
+                    add(1 + index, start, 1.4, tone, 0.3);
+                    add(1 + index, start + 1.5 * beat, 2.3, tone, 0.3);
+                }
+            }
+            Playing::Line => {
+                // Up the chord and back down, starting near middle C.
+                let mut up: Vec<i32> = tones
+                    .iter()
+                    .map(|tone| 60 + (tone - 60).rem_euclid(12))
+                    .collect();
+                up.sort_unstable();
+                let lowest = up.iter().position(|tone| tone % 12 == root).unwrap_or(0);
+                let mut climb: Vec<i32> = (0..up.len())
+                    .map(|step| {
+                        let index = lowest + step;
+                        up[index % up.len()] + 12 * (index / up.len()) as i32
+                    })
+                    .collect();
+                if climb.len() == 3 {
+                    climb.push(climb[0] + 12);
+                }
+                let order = [0, 1, 2, 3, 2, 1, 0, 1];
+                for (eighth, &step) in order.iter().enumerate() {
+                    add(0, start + eighth as f64 * 0.5 * beat, 0.5, climb[step], 0.5);
+                }
+            }
+        }
+    }
+
+    let seconds = first_beat + chords.len() as f64 * 4.0 * beat + 0.7;
+    let mut sound = vec![0.0f32; (seconds * f64::from(sample_rate)) as usize];
+    for line in &lines {
+        for (sample, voice) in sound.iter_mut().zip(render(line, seconds, &voice_of)) {
+            *sample += voice;
+        }
+    }
+    // Leave headroom: several voices sound at once.
+    let loudest = sound
+        .iter()
+        .fold(0.0f32, |most, sample| most.max(sample.abs()));
+    if loudest > 0.9 {
+        sound.iter_mut().for_each(|sample| *sample *= 0.9 / loudest);
+    }
+    ChordRecording {
+        sound,
+        sample_rate,
+        first_beat,
+    }
+}
+
 const MOST_OVERTONES: usize = 30;
 const ATTACK_SECONDS: f64 = 0.015;
 const RELEASE_SECONDS: f64 = 0.025;

@@ -1,5 +1,6 @@
 //! The subcommands of `muse`. Each one returns the text to print, or a message explaining what
-//! was wrong with its arguments. `detect`, which reads a recording, is in its own module.
+//! was wrong with its arguments. `chords` and `detect`, which read a recording, are in their
+//! own modules.
 
 use muse_theory::{
     convert_chord, convert_key, identify, roman_numeral, suggest, voice, Chord, ChordTone,
@@ -9,7 +10,7 @@ use muse_theory::{
 use crate::args::{self, Arguments};
 
 const USAGE: &str = "\
-muse: music theory and note detection from the command line
+muse: music theory, and the chords and notes of a recording, from the command line
 
 Usage:
   muse identify <notes>... [--key KEY]
@@ -31,6 +32,10 @@ Usage:
   muse key <key>
       Show a key's signature, scale and chords.
       muse key Eb
+
+  muse chords <recording.mp3> [--tempo BPM] [--downbeat SECONDS] [--key KEY]
+      Find the bars of an MP3 and the likely chord of each.
+      muse chords tune.mp3
 
   muse detect <recording.mp3> [--midi FILE] [--json FILE]
       Find the notes in an MP3 of an alto saxophone.
@@ -123,6 +128,7 @@ pub fn run(arguments: &[String]) -> Result<String, String> {
         "transpose" => transpose_command(rest),
         "suggest" => suggest_command(rest),
         "key" => key_command(rest),
+        "chords" => crate::chords::chords_command(rest),
         "detect" => crate::detect::detect_command(rest),
         other => Err(format!("unknown command '{other}'")),
     }
@@ -587,7 +593,15 @@ mod tests {
     fn help_is_available_everywhere() {
         assert!(muse("").unwrap().contains("Usage:"));
         assert!(muse("--help").unwrap().contains("Usage:"));
-        for command in ["identify", "chord", "transpose", "suggest", "key", "detect"] {
+        for command in [
+            "identify",
+            "chord",
+            "transpose",
+            "suggest",
+            "key",
+            "chords",
+            "detect",
+        ] {
             let help = muse(&format!("{command} --help")).unwrap();
             assert!(help.starts_with(&format!("muse {command}")), "{command}");
         }

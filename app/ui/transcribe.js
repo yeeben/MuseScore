@@ -40,7 +40,7 @@ const state = {
 
 let onEngrave = null;
 
-/** Sets up the screen. `engrave` is called when the lead sheet is asked for. */
+/** Sets up the screen. `engrave` is called when the chord chart is asked for. */
 export function startTranscribe(engrave) {
   onEngrave = engrave;
   $('tr-choose').addEventListener('click', chooseRecording);
@@ -108,6 +108,14 @@ export function startTranscribe(engrave) {
   plot.addEventListener('keydown', onKeyDown);
   // The canvases are sized from the element, which has no size while the screen is hidden.
   new ResizeObserver(() => draw()).observe(plot);
+}
+
+/**
+ * The sound of the open recording, as sound.playRecording() takes it, or null if none is
+ * open. The Score screen plays the same recording.
+ */
+export function recordingSound() {
+  return state.recording ? state.buffer : null;
 }
 
 /** Stops playback. Called when another screen is shown. */
@@ -492,8 +500,6 @@ function showTranscription() {
   $('tr-grid-summary').textContent = rhythm
     ? `${rhythm.summary}.`
     : 'No beat was found: there are too few notes to tell. Bars and note values need one.';
-  $('tr-engrave').disabled = !rhythm;
-  $('tr-engrave').title = rhythm ? '' : 'A lead sheet needs a beat, and none was found.';
 
   showSelection();
   showPosition();

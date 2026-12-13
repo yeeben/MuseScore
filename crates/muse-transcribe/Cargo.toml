@@ -1,9 +1,10 @@
 [package]
 name = "muse-transcribe"
-description = "Finds the notes in a recording of one instrument: pitch tracking and note segmentation."
+description = "Reads a recording: the chord of each bar, and the notes and rhythm of a single line."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 
 [dependencies]
+muse-analysis = { path = "../muse-analysis" }
 muse-theory = { path = "../muse-theory" }

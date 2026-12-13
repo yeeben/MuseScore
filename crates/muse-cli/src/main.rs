@@ -4,6 +4,7 @@
 //! prints the answer as plain text.
 
 mod args;
+mod chords;
 mod commands;
 mod detect;
 

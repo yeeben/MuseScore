@@ -1,12 +1,14 @@
 //! The Tauri commands: what the front end can call with `invoke`.
 //!
-//! Each command hands straight over to a function in [`crate::chords`], [`crate::transcribe`]
-//! or [`crate::score`], which is where the work and its documentation are. The only thing added here is that an error crosses to the
-//! front end as its message, a plain sentence the screen can show.
+//! Each command hands straight over to a function in [`crate::chords`], [`crate::transcribe`],
+//! [`crate::chart`] or [`crate::score`], which is where the work and its documentation are.
+//! The only thing added here is that an error crosses to the front end as its message, a
+//! plain sentence the screen can show.
 //!
 //! The front end calls these by name with the arguments as an object, for example
 //! `invoke('identify_chord', { notes: [48, 52, 55, 57], key: 'C major' })`.
 
+use crate::chart::{self, ChartChange, ChartView};
 use crate::chords::{
     self, BuiltChord, ChordOptions, ChordRef, Identified, NamedChord, PianoKey, Suggested,
 };
@@ -210,8 +212,84 @@ pub fn export_score(
         .map_err(|error| error.to_string())
 }
 
-/// Opens the system's print dialog for the window, which is also how the score is saved as
-/// a PDF. The screen's print styles leave only the pages of the score.
+/// The chord chart of the open recording, written for an instrument (`concert`, `alto`,
+/// `tenor`, `bflat` or `baritone`). See [`chart::chord_chart`].
+#[tauri::command(async)]
+pub fn chord_chart(
+    workspace: State<'_, Workspace>,
+    instrument: String,
+) -> Result<ChartView, String> {
+    workspace
+        .with(|session| Ok(chart::chord_chart(session, &instrument)))
+        .map_err(|error| error.to_string())?
+        .map_err(|error| error.to_string())
+}
+
+/// Says something about the chart's key, tempo or bar line and answers with the chart worked
+/// out again. See [`chart::adjust_chart`].
+#[tauri::command(async)]
+pub fn adjust_chart(
+    workspace: State<'_, Workspace>,
+    change: ChartChange,
+    instrument: String,
+) -> Result<ChartView, String> {
+    workspace
+        .with(|session| Ok(chart::adjust_chart(session, &change, &instrument)))
+        .map_err(|error| error.to_string())?
+        .map_err(|error| error.to_string())
+}
+
+/// Shows the save dialog for a chord chart file of the given kind (`musicxml` or `text`).
+/// Answers with the chosen path, or nothing if the dialog was cancelled.
+#[tauri::command(async)]
+pub fn choose_chart_path<R: tauri::Runtime>(
+    app: tauri::AppHandle<R>,
+    workspace: State<'_, Workspace>,
+    kind: String,
+) -> Result<Option<String>, String> {
+    let name = workspace
+        .with(|session| Ok(chart::export_name(session, &kind)))
+        .map_err(|error| error.to_string())?
+        .map_err(|error| error.to_string())?;
+    let (label, ending) = if kind == "text" {
+        ("Text file", "txt")
+    } else {
+        ("MusicXML score", "musicxml")
+    };
+    Ok(app
+        .dialog()
+        .file()
+        .add_filter(label, &[ending])
+        .set_file_name(name)
+        .blocking_save_file()
+        .and_then(|chosen| chosen.into_path().ok())
+        .map(|path| path.to_string_lossy().into_owned()))
+}
+
+/// Saves the chord chart to a file and answers with a sentence saying so. See
+/// [`chart::export`].
+#[tauri::command(async)]
+pub fn export_chart(
+    workspace: State<'_, Workspace>,
+    kind: String,
+    instrument: String,
+    path: String,
+) -> Result<String, String> {
+    workspace
+        .with(|session| {
+            Ok(chart::export(
+                session,
+                &kind,
+                &instrument,
+                std::path::Path::new(&path),
+            ))
+        })
+        .map_err(|error| error.to_string())?
+        .map_err(|error| error.to_string())
+}
+
+/// Opens the system's print dialog for the window, which is also how the chart is saved as
+/// a PDF. The screen's print styles leave only the page of the chart.
 #[tauri::command]
 pub fn print_score<R: tauri::Runtime>(window: tauri::WebviewWindow<R>) -> Result<(), String> {
     window
@@ -585,6 +663,109 @@ mod tests {
     }
 
     #[test]
+    fn the_chord_chart_is_read_corrected_and_saved_through_the_commands() {
+        use crate::chart::tests::{band_session, TURNAROUND};
+
+        let app = TestApp::start();
+        app.app
+            .state::<Workspace>()
+            .replace(band_session(&TURNAROUND));
+
+        // The chart needs the recording only: no notes have been found.
+        let view = app
+            .invoke("chord_chart", json!({ "instrument": "alto" }))
+            .unwrap();
+        assert_eq!(view["title"], json!("Changes"));
+        assert_eq!(view["instrument"], json!("alto"));
+        assert_eq!(view["key"], json!("A major"));
+        assert_eq!(view["sounding_key"], json!("C major"));
+        assert_eq!(view["bars_per_line"], json!(4));
+        let bars = view["bars"].as_array().unwrap();
+        assert_eq!(bars.len(), 8);
+        for field in [
+            "number",
+            "start",
+            "end",
+            "chord",
+            "repeats",
+            "sure",
+            "unsure",
+            "alternatives",
+        ] {
+            assert!(!bars[0][field].is_null(), "a bar has no '{field}'");
+        }
+        let chord = &view["chords"][bars[0]["chord"].as_u64().unwrap() as usize];
+        assert_eq!(chord["symbol"], json!("Bm7"));
+        assert_eq!(chord["sounds"], json!("Dm7"));
+        assert_eq!(chord["numeral"], json!("ii7"));
+        assert_eq!(chord["chord"], json!({ "root": 2, "quality": "m7" }));
+        assert!(!chord["keys"][0]["midi"].is_null());
+        assert!(!chord["keys"][0]["hand"].is_null());
+
+        let in_g = app
+            .invoke(
+                "adjust_chart",
+                json!({ "change": { "kind": "key", "key": "G major" }, "instrument": "concert" }),
+            )
+            .unwrap();
+        assert_eq!(in_g["key"], json!("G major"));
+        assert_eq!(in_g["key_worked_out"], json!(false));
+        let moved = app
+            .invoke(
+                "adjust_chart",
+                json!({ "change": { "kind": "move_bar_line", "beats": -1 }, "instrument": "concert" }),
+            )
+            .unwrap();
+        assert_eq!(moved["bar_line_worked_out"], json!(false));
+        for change in [
+            json!({ "kind": "tempo", "bpm": 120 }),
+            json!({ "kind": "beats_per_bar", "beats": 4 }),
+            json!({ "kind": "key", "key": null }),
+            json!({ "kind": "work_out" }),
+        ] {
+            app.invoke(
+                "adjust_chart",
+                json!({ "change": change, "instrument": "concert" }),
+            )
+            .unwrap();
+        }
+        let error = app
+            .invoke(
+                "adjust_chart",
+                json!({ "change": { "kind": "tempo", "bpm": 900 }, "instrument": "concert" }),
+            )
+            .unwrap_err();
+        assert!(error.as_str().unwrap().contains("between 40 and 260"));
+
+        let folder =
+            std::env::temp_dir().join(format!("muse-chart-command-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        let path = folder.join("changes.txt");
+        let said = app
+            .invoke(
+                "export_chart",
+                json!({ "kind": "text", "instrument": "concert", "path": path }),
+            )
+            .unwrap();
+        assert_eq!(said, json!("Saved changes.txt"));
+        assert!(std::fs::read_to_string(&path)
+            .unwrap()
+            .contains("| Dm7   | G7    | Cmaj7 | Am7   |"));
+        std::fs::remove_dir_all(&folder).unwrap();
+
+        let error = app
+            .invoke(
+                "export_chart",
+                json!({ "kind": "midi", "instrument": "concert", "path": "nowhere" }),
+            )
+            .unwrap_err();
+        assert!(error
+            .as_str()
+            .unwrap()
+            .contains("'midi' is not a kind of file"));
+    }
+
+    #[test]
     fn nothing_works_without_a_recording() {
         for (command, arguments) in [
             ("find_notes", json!({})),
@@ -592,6 +773,15 @@ mod tests {
             ("edit_notes", json!({ "change": { "kind": "restore" } })),
             ("adjust_grid", json!({ "change": { "kind": "reset" } })),
             ("lead_sheet", json!({ "instrument": "alto" })),
+            ("chord_chart", json!({ "instrument": "alto" })),
+            (
+                "adjust_chart",
+                json!({ "change": { "kind": "work_out" }, "instrument": "alto" }),
+            ),
+            (
+                "export_chart",
+                json!({ "kind": "text", "instrument": "alto", "path": "nowhere" }),
+            ),
         ] {
             let error = invoke(command, arguments).unwrap_err();
             assert!(

@@ -1782,6 +1782,7 @@ dependencies = [
 name = "muse-cli"
 version = "0.1.0"
 dependencies = [
+ "muse-analysis",
  "muse-audio",
  "muse-theory",
  "muse-transcribe",
@@ -1802,6 +1803,7 @@ version = "0.1.0"
 name = "muse-transcribe"
 version = "0.1.0"
 dependencies = [
+ "muse-analysis",
  "muse-theory",
 ]
 

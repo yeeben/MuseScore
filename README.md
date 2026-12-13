@@ -1,9 +1,16 @@
 # MuseScore
 
-Muse is a desktop application for studying and practising music. It turns an MP3 of an alto
-saxophone into a lead sheet you can check, correct, transpose and play along with, and it
-names, builds and suggests chords on a piano keyboard. It is a Tauri application with its core
-written in Rust.
+Muse is a desktop application for studying and practising music. It takes an MP3, finds its
+bars and the likely chord of each, and shows them as a chord chart you can transpose and play
+along with. It also names, builds and suggests chords on a piano keyboard. It is a Tauri
+application with its core written in Rust.
+
+> **Change of direction (design draft 8).** The goal of transcription is now the likely chord
+> of each bar, shown as a chord chart, instead of the notes that were played. The Score screen
+> is now that chart, and [`muse chords`](#finding-the-chords-of-a-recording) prints the same
+> reading from the command line. The Transcribe screen was built for the earlier goal and
+> still shows detected notes; a chord cannot be corrected by hand yet. See "Changes in draft
+> 8" and section 7.7 of the [design document](DESIGN.md).
 
 ## What works today
 
@@ -11,12 +18,12 @@ written in Rust.
 |------|-------|
 | **Chords screen**: name the chord on the keyboard, build chords in a voicing, collect a progression, see what could come next | Built |
 | **Transcribe screen**: an MP3 as a spectrogram with the detected notes and the beat drawn on it, and both can be corrected | Built for alto saxophone |
-| **Score screen**: the corrected notes as a read-only lead sheet for any of five instruments, with metronome, loop and export | Built, without chord symbols |
+| **Score screen**: the chords of the open recording as a chart, one chord to a bar, for any of five instruments, following the recording as it plays, with loop and export | Built |
 | **`muse` command-line tool**: the chord tools and note detection without the app | Built |
+| **The chord of each bar of an MP3** (`muse chords`): tempo, bar lines, key and a chord chart, from the command line | Built |
 | Piano transcription | Not built |
-| Chord symbols worked out from the melody | Not built |
+| Correcting a chord by hand, and chords on the Transcribe screen, which still shows notes | Not built |
 | Saving a project: corrections last until another recording is opened or the app is closed | Not built |
-| Opening a MusicXML file in the Score screen | Not built |
 | Sound from Rust: the app's piano, click and playback come from the web view for now | Not built |
 
 Two things to know before relying on it:
@@ -57,7 +64,7 @@ fetched when it runs. The first build compiles Tauri and takes a few minutes.
    - **Undo all corrections** goes back to what was detected.
 4. Press **Play** to hear the recording with a moving cursor, and tick **Play detected
    notes** to hear the notes on top of it.
-5. Press **Engrave lead sheet** to open the result on the Score screen.
+5. Press **Show chord chart** to see the recording's chords on the Score screen.
 
 Scroll to move along the recording, pinch or Ctrl-scroll to zoom, and drag to pan. With the
 picture focused, Space plays and pauses, the up and down arrows change the selected note's
@@ -65,22 +72,35 @@ pitch, and Delete removes it.
 
 ### Score
 
-The score is engraved afresh from the transcription each time the screen opens, so it always
-matches the Transcribe screen. It cannot be edited: a wrong note is corrected in Transcribe.
+The Score screen shows the chords of the recording that is open in Transcribe: a page with the
+bars four to a line and the likely chord of each. The chords are worked out from the sound
+itself, not from the notes Transcribe finds, the first time the screen is shown; a long
+recording takes a few seconds. It is the same reading `muse chords` prints.
 
+- **Reading it:** `%` repeats the bar before, `N.C.` is a bar with too little sound to tell,
+  and a chord drawn lighter is a guess. Point at a bar for its time in the recording, how
+  sure it is and what else it could be. Tick **Roman numerals** to see each chord's place in
+  the key.
 - **Written for:** concert pitch, alto, tenor or baritone saxophone, or B♭ instruments
-  (trumpet, clarinet). The notes and the key signature move together. The sound and the
+  (trumpet, clarinet). The chord symbols and the key move together. The sound and the
   keyboard below the page stay at sounding pitch.
-- **Key:** worked out from the notes. A short melody often fits two keys, so you can choose
-  the key instead.
-- **Playing:** a metronome with an accent on the first beat, the tune played along, tempo
-  from 40% to 200%, and an optional one-bar count-in. Swung eighth notes are written evenly
-  and played swung.
-- **Practising a passage:** tick **Loop bars** and give the first and last bar. Click a note
-  or a bar to start from there. The note sounding is coloured on the page and lit on the
-  keyboard.
-- **Saving:** **Save MusicXML** (written for the chosen instrument, and editable in a
-  notation program), **Save MIDI** (the notes that sound), and **Print or save PDF**.
+- **A bar's chord:** choose a bar and its chord is on the keyboard, with the alternatives
+  beside it. Press one to hear it and see its keys; **Open in Chords** takes it to the Chords
+  screen.
+- **Playing:** **Play** plays the recording while the chart follows it. Tick **Chords** to
+  hear each bar's chord with it (or untick **Recording** to hear the chords alone),
+  **Click** for a click on every beat, and **Count in** for a bar of clicks first. Click a
+  bar, or use the arrow keys, to start from there; Space plays and pauses.
+- **Practising a passage:** tick **Loop bars** and give the first and last bar, or hold Shift
+  and choose a bar to loop from the marked bar to it. That passage of the recording plays
+  round and round.
+- **When the bars are wrong:** the tempo can come out half or double what you would count,
+  and the bar line a beat out. **Count it at …** takes the other tempo, **Beats in a bar**
+  sets three or any other number, and **Bar line** moves every bar a beat earlier or later.
+  You can also choose the **Key**. **Work it out again** forgets these. A chord itself cannot
+  be changed yet.
+- **Saving:** **Save MusicXML** (bars of slashes with the chord symbols, written for the
+  chosen instrument, for notation programs), **Save as text**, and **Print or save PDF**.
 
 ### Chords
 
@@ -93,7 +113,8 @@ matches the Transcribe screen. It cannot be edited: a wrong note is corrected in
 
 ## The command-line tool
 
-The `muse` tool does the chord work and the note detection without the app.
+The `muse` tool does the chord work, reads the chords of a recording and detects notes,
+without the app.
 
 ```bash
 cargo run -p muse-cli -- identify C3 E3 G3 A3
@@ -111,9 +132,70 @@ cargo run -p muse-cli -- transpose --to alto --key Eb Ebmaj7 Cm7 Fm7 Bb7
 cargo run -p muse-cli -- suggest --key Eb Ebmaj7 Cm7 Fm7
 ```
 
+### Finding the chords of a recording
+
+Put an MP3 anywhere in this folder (MP3s are ignored by git) and run:
+
+```bash
+cargo run -p muse-cli -- chords mp3/tune.mp3
+```
+
+It finds the tempo, the bar lines and the key, and prints the likely chord of each bar as a
+chart, four bars to a line:
+
+```text
+Tempo  120 bpm (worked out; it could also be 60: give --tempo to settle it)
+Bars   8 of 4 beats; bar 1 starts at 0:00.30 (bar line worked out from where the chords change; give --downbeat to settle it)
+Key    C major (worked out)
+
+1  | Dm7   | G7    | Cmaj7 | Am7   |
+5  | Dm7   | G7    | Cmaj7 | %     |
+
+Bar  Starts    Chord  In     Sure  Could also be
+  1  0:00.30   Dm7    ii7     100  Dm, D7, Dm6
+  2  0:02.30   G7     V7      100  Gmaj7, G, Dm6
+  3  0:04.30   Cmaj7  Imaj7   100  C, Em7, C7
+  4  0:06.30   Am7    vi7     100  C6, Am, Cmaj7
+```
+
+(That is one of the test recordings, which is why every bar is sure.)
+
+Below the chart is a line for every bar: when it starts, its chord, the chord's roman numeral
+in the key, how far it stood clear of any different chord (Sure, 0 to 100) and what else the
+bar could be. In the chart `%` repeats the bar before, `N.C.` is a bar with no chord, and `?`
+marks a close call.
+
+The chord is read from how a bar's sound is shared between the twelve note names, not from
+individual notes, so it works on a band, a piano or one instrument outlining the chords. How
+good it is depends on which:
+
+- **With accompaniment** the chords are played, and on test recordings of a walking bass and
+  chords every bar came out on the right root.
+- **One instrument alone** only implies its chords. On a saxophone solo over a standard,
+  about three bars in five came out on the right root, and four in five had the right root
+  among the chord and its alternatives. Treat those charts as a good first draft.
+
+[DESIGN.md](DESIGN.md) section 7.7 has the measurements.
+
+Some of it only a listener can settle, so each part can be given instead:
+
+```bash
+cargo run -p muse-cli -- chords mp3/tune.mp3 --tempo 132 --downbeat 2.4 --key Eb
+```
+
+- `--tempo`: beats a minute. Muse settles on the tempo at which the chords change about once
+  a bar, so a tune whose chords each last two bars is read at half the tempo you would count.
+- `--downbeat`: the time in seconds of the first beat of any bar.
+- `--beats-per-bar`: 4 unless given.
+- `--key`: spells the chords and favours those that belong to the key. A blues is usually
+  read a fourth too high without it.
+- `--tuning`: the frequency of A, for a recording that is not at 440.
+- `--from` and `--to`: read part of the recording.
+- `--json FILE`: also save the chart as JSON.
+
 ### Finding the notes in a saxophone recording
 
-Put an MP3 of an alto saxophone playing alone in this folder (MP3s are ignored by git) and run:
+Put an MP3 of an alto saxophone playing alone in this folder and run:
 
 ```bash
 cargo run --release -p muse-cli -- detect solo.mp3 --midi solo.mid
@@ -149,19 +231,22 @@ that file in a notation program to see the rhythm as sheet music.
 - [crates/muse-theory](crates/muse-theory/): chord identification, voicings, transposition for
   transposing instruments and jazz chord suggestions, with no dependencies.
 - [crates/muse-audio](crates/muse-audio/): reads an MP3 into samples.
-- [crates/muse-transcribe](crates/muse-transcribe/): follows the pitch of a recording of one
-  instrument, turns it into notes, and works out the beat and each note's value.
+- [crates/muse-transcribe](crates/muse-transcribe/): finds the bars of a recording and the
+  likely chord of each. For one instrument it also follows the pitch, turns it into notes,
+  and works out the beat and each note's value.
 - [crates/muse-analysis](crates/muse-analysis/): the spectrogram, with one row for each third
-  of a semitone from C1 to C8.
-- [crates/muse-score](crates/muse-score/): lays a melody out in bars and writes it as MusicXML
-  for any instrument, and as MIDI.
+  of a semitone from C1 to C8, and what is read from it for chords: how the sound is shared
+  between the twelve note names, and where notes start.
+- [crates/muse-score](crates/muse-score/): writes a chord chart as MusicXML for any instrument.
+  It also lays a melody out in bars and writes it as MusicXML and as MIDI.
 - [crates/muse-cli](crates/muse-cli/): the `muse` command-line tool built on these.
 - [app/src-tauri](app/src-tauri/): the application. A Tauri 2 shell whose commands hand the
   window everything it shows, straight from the crates above.
 - [app/ui](app/ui/): what the window draws. Plain HTML, CSS and JavaScript with no framework,
   no build step and no music logic of its own.
-- [app/ui/vendor](app/ui/vendor/README.md): Verovio, the engraver that draws the score. It is
-  a copy of the published file (7.4 MB, LGPL-3.0), kept here so the app works offline.
+- [app/ui/vendor](app/ui/vendor/README.md): Verovio, the engraver that drew the lead sheet the
+  Score screen used to show. Nothing loads it now that the screen is a chord chart; it is a
+  copy of the published file (7.4 MB, LGPL-3.0).
 
 ### Tests and checks
 
@@ -179,6 +264,12 @@ cargo fmt --all -- --check
 
 The app's commands are tested the way the window calls them: by name, with JSON arguments,
 through Tauri's own command handler.
+
+To see how well the chords of known progressions are read, with nothing given:
+
+```bash
+cargo test -p muse-transcribe measure_chords -- --ignored --nocapture
+```
 
 ### Changing the screens
 

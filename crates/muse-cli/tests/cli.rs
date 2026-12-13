@@ -510,3 +510,113 @@ fn detect_explains_a_file_that_is_not_an_mp3() {
         "{message}"
     );
 }
+
+/// Saves a synthetic band playing a chord progression as an MP3, as [`phrase_as_mp3`] does.
+fn changes_as_mp3(name: &str, chords: &[&str]) -> Option<std::path::PathBuf> {
+    use muse_transcribe::testing::{chord_recording, write_wav, Playing};
+
+    let folder = std::env::temp_dir();
+    let wav = folder.join(format!("muse-{name}-{}.wav", std::process::id()));
+    let mp3 = wav.with_extension("mp3");
+    let recording = chord_recording(chords, 120.0, Playing::Band);
+    write_wav(&wav, &recording.sound, recording.sample_rate).expect("the WAV should be written");
+
+    let encoded = Command::new("lame")
+        .args(["--quiet", "-b", "128"])
+        .arg(&wav)
+        .arg(&mp3)
+        .status();
+    let _ = std::fs::remove_file(&wav);
+    match encoded {
+        Ok(status) if status.success() => Some(mp3),
+        _ => None,
+    }
+}
+
+#[test]
+fn chords_reads_the_changes_of_an_mp3_and_saves_them() {
+    let changes = ["Dm7", "G7", "Cmaj7", "Am7", "Dm7", "G7", "Cmaj7", "Cmaj7"];
+    let Some(mp3) = changes_as_mp3("chords", &changes) else {
+        eprintln!("skipped: the lame MP3 encoder is not installed");
+        return;
+    };
+    let json = mp3.with_extension("json");
+    let path = mp3.to_str().expect("a UTF-8 path").to_string();
+    let json_path = json.to_str().expect("a UTF-8 path").to_string();
+
+    // Nothing is given: the tempo, the bar line and the key are all worked out.
+    let output = output_of(&["chords", &path, "--json", &json_path]);
+    let saved = std::fs::read_to_string(&json);
+    let _ = std::fs::remove_file(&json);
+    assert!(output.contains("Tempo  120 bpm (worked out"), "{output}");
+    assert!(
+        output.contains("Bars   8 of 4 beats; bar 1 starts at 0:00.3"),
+        "{output}"
+    );
+    assert!(output.contains("Key    C major (worked out)"), "{output}");
+    assert!(
+        output.contains("1  | Dm7   | G7    | Cmaj7 | Am7   |\n"),
+        "{output}"
+    );
+    assert!(
+        output.contains("5  | Dm7   | G7    | Cmaj7 | %     |\n"),
+        "{output}"
+    );
+    assert!(output.contains("  2  0:02.3"), "{output}");
+    assert!(output.contains("G7     V7  "), "{output}");
+    assert!(output.contains("Saved the chart as JSON in "), "{output}");
+    let saved = saved.expect("the JSON should be saved");
+    assert!(saved.contains("\"key\": \"C major\""), "{saved}");
+    assert!(saved.contains("\"bar\": 8, "), "{saved}");
+    assert!(
+        saved.contains("\"chord\": \"Am7\", \"numeral\": \"vi7\""),
+        "{saved}"
+    );
+
+    // What is given is used and said to be given; chords are spelled for the key.
+    let given = output_of(&[
+        "chords",
+        &path,
+        "--tempo",
+        "120",
+        "--downbeat",
+        "2.3",
+        "--key",
+        "C",
+    ]);
+    assert!(given.contains("Tempo  120 bpm (as given)"), "{given}");
+    assert!(given.contains("(bar line as given)"), "{given}");
+    assert!(given.contains("Key    C major (as given)"), "{given}");
+    assert!(
+        given.contains("1  | Dm7   | G7    | Cmaj7 | Am7   |\n"),
+        "{given}"
+    );
+
+    // Part of the recording: the third and fourth bars, at their times in the whole. Too
+    // little happens in two bars to find a tempo from, so it has to be given.
+    let part = ["chords", &path, "--from", "4.2", "--to", "8.25"];
+    let unaided = output_of(&part);
+    assert!(
+        unaided.contains("Reading from 0:04.20 to 0:08.25"),
+        "{unaided}"
+    );
+    assert!(unaided.contains("No beat could be found"), "{unaided}");
+    let aided = output_of(&[&part[..], &["--tempo", "120", "--downbeat", "4.3"]].concat());
+    let _ = std::fs::remove_file(&mp3);
+    assert!(
+        aided.contains("Bars   2 of 4 beats; bar 1 starts at 0:04.30"),
+        "{aided}"
+    );
+    assert!(aided.contains("1  | Cmaj7 | Am7   |\n"), "{aided}");
+}
+
+#[test]
+fn chords_explains_what_is_wrong_with_its_arguments() {
+    assert!(error_of(&["chords"]).contains("chords needs one MP3 file"));
+    assert!(error_of(&["chords", "a.mp3", "--tempo", "9"]).contains("'9' is not a tempo"));
+    assert!(error_of(&["chords", "a.mp3", "--key", "H"]).contains("H"));
+    assert!(error_of(&["chords", "a.mp3", "--feel", "swing"]).contains("unknown option '--feel'"));
+    assert!(error_of(&["chords", "no-such-file.mp3"]).contains("could not be opened"));
+    assert!(output_of(&["chords", "--help"]).starts_with("muse chords <recording.mp3>"));
+    assert!(output_of(&[]).contains("muse chords <recording.mp3>"));
+}

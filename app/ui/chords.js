@@ -104,6 +104,15 @@ function stopSequence() {
   sequence = null;
 }
 
+/**
+ * Shows a chord sent from another screen: `chord` is { root, quality } and `key`, if given,
+ * is one of the key selector's ids.
+ */
+export function openChord(chord, key) {
+  stopSequence();
+  showChord(chord, TWO_HANDS, key ? { key, step: -1 } : { step: -1 });
+}
+
 function toggleKey(midi) {
   stopSequence();
   const wasLit = state.pressed.includes(midi);

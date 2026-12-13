@@ -2,16 +2,20 @@
 //!
 //! The window is a web view showing the files in `app/ui`. Those files draw the screens and
 //! forward input; they hold no music logic. Everything they show comes from the commands in
-//! [`commands`], which in turn call the plain functions in [`chords`], [`transcribe`] and
-//! [`score`].
+//! [`commands`], which in turn call the plain functions in [`chords`], [`transcribe`],
+//! [`chart`] and [`score`].
 //!
 //! Chords is the piano keyboard visualiser, chord identification, the chord builder, a
 //! progression and next-chord suggestions. Transcribe opens an MP3 of an alto saxophone,
 //! shows it as a spectrogram, finds its notes and its beat, and lets both be corrected; its
-//! work is in [`transcribe`]. Score engraves the corrected notes as a lead sheet for the chosen
-//! instrument, plays it with a metronome and saves it as MusicXML, MIDI or PDF; its work is
-//! in [`score`].
+//! work is in [`transcribe`]. Score shows the chords of the open recording as a chart, one
+//! chord to a bar, for the chosen instrument; it follows the recording as it plays and saves
+//! the chart as MusicXML, text or PDF. Its work is in [`chart`].
+//!
+//! [`score`] engraves the corrected notes as a lead sheet. No screen shows it any more: the
+//! Score screen became the chord chart. Its commands are still answered.
 
+pub mod chart;
 pub mod chords;
 pub mod commands;
 pub mod score;
@@ -38,6 +42,10 @@ pub fn invoke_handler<R: tauri::Runtime>(
         commands::recording_audio,
         commands::edit_notes,
         commands::adjust_grid,
+        commands::chord_chart,
+        commands::adjust_chart,
+        commands::choose_chart_path,
+        commands::export_chart,
         commands::lead_sheet,
         commands::choose_export_path,
         commands::export_score,

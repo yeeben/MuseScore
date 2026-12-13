@@ -241,8 +241,12 @@ export function makeRecording(samples, sampleRate) {
  * `startedAt` is the audio time (as now() gives) at which `offset` is heard, so the place
  * in the recording at any moment is offset + now() - startedAt. `onEnd` is called if the
  * recording runs to its end, not when it is stopped.
+ *
+ * `options.at` is the audio time to start at, for starting after a count-in.
+ * `options.loop`, { start, end } in seconds of the recording, plays that passage round and
+ * round without a gap once the playing reaches it.
  */
-export function playRecording(buffer, offset, onEnd) {
+export function playRecording(buffer, offset, onEnd, options) {
   if (!live() || !buffer) return null;
   const source = context.createBufferSource();
   source.buffer = buffer;
@@ -250,7 +254,13 @@ export function playRecording(buffer, offset, onEnd) {
   level.gain.value = 0.9;
   source.connect(level);
   level.connect(context.destination);
-  const startedAt = context.currentTime + 0.05;
+  const { at, loop } = options || {};
+  if (loop && loop.end > loop.start) {
+    source.loop = true;
+    source.loopStart = loop.start;
+    source.loopEnd = loop.end;
+  }
+  const startedAt = at == null ? context.currentTime + 0.05 : Math.max(at, context.currentTime);
   let stopped = false;
   source.onended = () => {
     if (!stopped && onEnd) onEnd();

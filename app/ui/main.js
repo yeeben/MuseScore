@@ -1,13 +1,13 @@
 /*
  * The application shell: the navigation on the left and whichever view it selects.
  *
- * Transcribe finds the notes in a recording, Score shows them as a lead sheet, and Chords is
- * the keyboard and chord tools.
+ * Transcribe opens a recording and finds its notes, Score shows its chords as a chart, a bar
+ * at a time, and Chords is the keyboard and chord tools.
  */
-import { startChords } from './chords.js';
+import { openChord, startChords } from './chords.js';
 import { showScore, startScore, stopScore } from './score.js';
 import * as sound from './sound.js';
-import { startTranscribe, stop as stopTranscribe } from './transcribe.js';
+import { recordingSound, startTranscribe, stop as stopTranscribe } from './transcribe.js';
 
 const START_VIEW = 'chords';
 
@@ -22,7 +22,7 @@ function show(view) {
   for (const panel of document.querySelectorAll('.view')) {
     panel.hidden = panel.id !== `view-${view}`;
   }
-  // The lead sheet is engraved from the transcription as it now stands.
+  // The chart is of whichever recording is open now.
   if (view === 'score') showScore();
 }
 
@@ -35,6 +35,13 @@ document.addEventListener('pointerdown', sound.wake, { capture: true });
 document.addEventListener('keydown', sound.wake, { capture: true });
 
 startTranscribe(() => show('score'));
-startScore(() => show('transcribe'));
+startScore({
+  toTranscribe: () => show('transcribe'),
+  toChords: (chord, key) => {
+    show('chords');
+    openChord(chord, key);
+  },
+  recordingSound,
+});
 startChords();
 show(START_VIEW);

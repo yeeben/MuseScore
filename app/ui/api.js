@@ -62,19 +62,27 @@ export const transcribe = {
 };
 
 /*
- * The Score screen. The lead sheet is engraved afresh from the open transcription each time
- * it is asked for, so it always matches what the Transcribe screen shows.
+ * The Score screen: the chords of the open recording, a bar at a time. Rust keeps the chart
+ * with the recording and works it out the first time it is asked for, which takes a few
+ * seconds for a long recording.
  */
-export const score = {
+export const chart = {
   /**
-   * The lead sheet written for an instrument ('concert', 'alto', 'tenor', 'bflat' or
-   * 'baritone'). `key` is the sounding key, or null to have it worked out from the notes.
+   * The chord chart written for an instrument ('concert', 'alto', 'tenor', 'bflat' or
+   * 'baritone').
    */
-  leadSheet: (instrument, key) => invoke('lead_sheet', { instrument, key }),
-  /** Shows the save dialog for 'musicxml' or 'midi'. Answers with a path or null. */
-  chooseExportPath: (kind) => invoke('choose_export_path', { kind }),
-  /** Saves the lead sheet to a file and answers with a sentence saying so. */
-  exportScore: (kind, instrument, key, path) => invoke('export_score', { kind, instrument, key, path }),
+  chordChart: (instrument) => invoke('chord_chart', { instrument }),
+  /**
+   * Says something about the chart and answers with it worked out again, for example
+   * { kind: 'key', key: 'E♭ major' }, { kind: 'tempo', bpm: 63 },
+   * { kind: 'move_bar_line', beats: 1 }, { kind: 'beats_per_bar', beats: 3 } or
+   * { kind: 'work_out' }.
+   */
+  adjust: (change, instrument) => invoke('adjust_chart', { change, instrument }),
+  /** Shows the save dialog for 'musicxml' or 'text'. Answers with a path or null. */
+  choosePath: (kind) => invoke('choose_chart_path', { kind }),
+  /** Saves the chart to a file and answers with a sentence saying so. */
+  export: (kind, instrument, path) => invoke('export_chart', { kind, instrument, path }),
   /** Opens the system's print dialog, which also saves a PDF. */
   print: () => invoke('print_score'),
 };

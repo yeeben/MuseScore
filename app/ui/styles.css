@@ -682,7 +682,7 @@ input.number {
   color: var(--blue);
 }
 
-/* The lead sheet is paper: black on white whatever the rest of the app looks like. */
+/* The chart is paper: black on white whatever the rest of the app looks like. */
 .sheet {
   max-height: 70vh;
   overflow: auto;
@@ -692,86 +692,131 @@ input.number {
   padding: 16px;
 }
 
-.sheet-note {
-  margin: 0 0 12px;
-  padding: 10px 12px;
-  border-radius: 8px;
-  background: var(--panel);
-  color: var(--text);
-}
-
-.sheet-pages {
+.chart-page {
   --zoom: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 16px;
-}
-
-.sheet-page {
   width: calc(820px * var(--zoom));
   max-width: none;
+  margin: 0 auto;
+  padding: calc(34px * var(--zoom)) calc(40px * var(--zoom)) calc(44px * var(--zoom));
   background: #ffffff;
-  color: #000000;
+  color: #111111;
+  font-size: calc(16px * var(--zoom));
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
 }
 
-.sheet-page svg {
-  display: block;
-  width: 100%;
-  height: auto;
+.chart-title {
+  margin: 0;
+  min-height: 0;
+  font-family: var(--heading-font);
+  font-size: 1.75em;
+  font-weight: 600;
+  text-align: center;
+  color: #111111;
 }
 
-/*
- * Verovio's own rules for the pages it draws. It sends them inside each page, where the
- * content security policy refuses them, so score.js removes them and they live here.
- */
-.sheet-page g.ending,
-.sheet-page g.fing,
-.sheet-page g.reh,
-.sheet-page g.tempo {
-  font-weight: bold;
+.chart-facts {
+  margin: 0.35em 0 1.6em;
+  font-size: 0.85em;
+  text-align: center;
+  color: #4a4a4a;
 }
 
-.sheet-page g.dir,
-.sheet-page g.dynam,
-.sheet-page g.mNum {
-  font-style: italic;
+.chart-bars {
+  --per-line: 4;
+  display: grid;
+  grid-template-columns: repeat(var(--per-line), minmax(0, 1fr));
+  row-gap: 1.1em;
 }
 
-.sheet-page g.label {
-  font-weight: normal;
+/* One bar: a bar line on its left, its number above, its chord large. */
+.chart-bar {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 4.9em;
+  padding: 1.15em 0.4em 0.35em 0.7em;
+  border: 0;
+  border-left: 2px solid #111111;
+  border-radius: 0;
+  background: none;
+  color: #111111;
+  font: inherit;
+  text-align: left;
 }
 
-.sheet-page ellipse,
-.sheet-page path,
-.sheet-page polygon,
-.sheet-page polyline,
-.sheet-page rect {
-  stroke: currentColor;
+.chart-bar.line-end {
+  border-right: 2px solid #111111;
 }
 
-.sheet-page g.placeholder {
-  visibility: hidden;
+.chart-bar.last {
+  border-right: 5px double #111111;
 }
 
-.sheet-page g.measure {
-  cursor: pointer;
+.chart-bar:hover {
+  background: #f1f0ea;
 }
 
-.sheet-page g.note.playing,
-.sheet-page g.note.playing * {
-  fill: #d9480f;
-  stroke: #d9480f;
+.chart-bar:focus-visible {
+  outline: 2px solid #1c7ed6;
+  outline-offset: -2px;
 }
 
-.sheet-page g.measure.looped > g.staff > path {
-  stroke: #1c7ed6;
+.chart-bar .number {
+  position: absolute;
+  top: 0.2em;
+  left: 0.6em;
+  font-size: 0.7em;
+  color: #7a7a7a;
+  font-variant-numeric: tabular-nums;
+}
+
+.chart-bar .symbol {
+  font-family: var(--heading-font);
+  font-size: 1.7em;
+  font-weight: 600;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+
+.chart-bar .numeral {
+  min-height: 1.3em;
+  font-size: 0.85em;
+  color: #2f5fb3;
+}
+
+/* A guess is drawn lighter; a repeat sign and a bar with no chord are quieter still. */
+.chart-bar.repeat .symbol {
+  color: #5a5a5a;
+  font-weight: 400;
+}
+
+.chart-bar.unsure .symbol {
+  color: #a2a2a2;
+  font-weight: 500;
+}
+
+.chart-bar.silent .symbol {
+  font-size: 1.15em;
+  color: #7a7a7a;
+  font-weight: 500;
+}
+
+.chart-bar.looped {
+  background: #e4effb;
+}
+
+.chart-bar.cursor {
+  box-shadow: inset 0 -4px 0 #f2a33a;
+}
+
+.chart-bar.playing {
+  background: #ffe2ae;
 }
 
 @media print {
   @page {
-    margin: 0;
+    margin: 12mm;
   }
 
   html,
@@ -794,24 +839,28 @@ input.number {
   .nav,
   .view:not(#view-score),
   #view-score > :not(.score-review),
-  .score-review > :not(.sheet),
-  .sheet-note {
+  .score-review > :not(.sheet) {
     display: none !important;
   }
 
-  .sheet-pages {
-    display: block;
-  }
-
-  .sheet-page {
+  .chart-page {
+    --zoom: 1 !important;
     width: 100% !important;
+    padding: 0;
     box-shadow: none;
-    break-after: page;
   }
 
-  .sheet-page g.note.playing,
-  .sheet-page g.note.playing * {
-    fill: #000000;
-    stroke: #000000;
+  .chart-bar {
+    break-inside: avoid;
+  }
+
+  .chart-bar.looped,
+  .chart-bar.playing,
+  .chart-bar:hover {
+    background: none;
+  }
+
+  .chart-bar.cursor {
+    box-shadow: none;
   }
 }
