@@ -99,6 +99,8 @@ recording takes a few seconds. It is the same reading `muse chords` prints.
   sets three or any other number, and **Bar line** moves every bar a beat earlier or later.
   You can also choose the **Key**. **Work it out again** forgets these. A chord itself cannot
   be changed yet.
+- **Practising the changes:** **Send to Chords** makes the looped bars, or the whole chart,
+  the progression on the Chords screen, where it can be edited and looped.
 - **Saving:** **Save MusicXML** (bars of slashes with the chord symbols, written for the
   chosen instrument, for notation programs), **Save as text**, and **Print or save PDF**.
 
@@ -107,118 +109,18 @@ recording takes a few seconds. It is the same reading `muse chords` prints.
 - Click piano keys to name the chord they make, in the key you choose.
 - Build a chord from a root, a quality and a voicing (inversions, shell, rootless A and B, two
   hands), shown with the left hand in blue and the right in amber.
-- Collect a progression with roman numerals, play it, or start from a ii–V–I, a turnaround or
-  a jazz blues.
-- See what could come next, with the reason for each suggestion.
-
-## The command-line tool
-
-The `muse` tool does the chord work, reads the chords of a recording and detects notes,
-without the app.
-
-```bash
-cargo run -p muse-cli -- identify C3 E3 G3 A3
-```
-
-```bash
-cargo run -p muse-cli -- chord Ebmaj7 --voicing rootless-a
-```
-
-```bash
-cargo run -p muse-cli -- transpose --to alto --key Eb Ebmaj7 Cm7 Fm7 Bb7
-```
-
-```bash
-cargo run -p muse-cli -- suggest --key Eb Ebmaj7 Cm7 Fm7
-```
-
-### Finding the chords of a recording
-
-Put an MP3 anywhere in this folder (MP3s are ignored by git) and run:
-
-```bash
-cargo run -p muse-cli -- chords mp3/tune.mp3
-```
-
-It finds the tempo, the bar lines and the key, and prints the likely chord of each bar as a
-chart, four bars to a line:
-
-```text
-Tempo  120 bpm (worked out; it could also be 60: give --tempo to settle it)
-Bars   8 of 4 beats; bar 1 starts at 0:00.30 (bar line worked out from where the chords change; give --downbeat to settle it)
-Key    C major (worked out)
-
-1  | Dm7   | G7    | Cmaj7 | Am7   |
-5  | Dm7   | G7    | Cmaj7 | %     |
-
-Bar  Starts    Chord  In     Sure  Could also be
-  1  0:00.30   Dm7    ii7     100  Dm, D7, Dm6
-  2  0:02.30   G7     V7      100  Gmaj7, G, Dm6
-  3  0:04.30   Cmaj7  Imaj7   100  C, Em7, C7
-  4  0:06.30   Am7    vi7     100  C6, Am, Cmaj7
-```
-
-(That is one of the test recordings, which is why every bar is sure.)
-
-Below the chart is a line for every bar: when it starts, its chord, the chord's roman numeral
-in the key, how far it stood clear of any different chord (Sure, 0 to 100) and what else the
-bar could be. In the chart `%` repeats the bar before, `N.C.` is a bar with no chord, and `?`
-marks a close call.
-
-The chord is read from how a bar's sound is shared between the twelve note names, not from
-individual notes, so it works on a band, a piano or one instrument outlining the chords. How
-good it is depends on which:
-
-- **With accompaniment** the chords are played, and on test recordings of a walking bass and
-  chords every bar came out on the right root.
-- **One instrument alone** only implies its chords. On a saxophone solo over a standard,
-  about three bars in five came out on the right root, and four in five had the right root
-  among the chord and its alternatives. Treat those charts as a good first draft.
-
-[DESIGN.md](DESIGN.md) section 7.7 has the measurements.
-
-Some of it only a listener can settle, so each part can be given instead:
-
-```bash
-cargo run -p muse-cli -- chords mp3/tune.mp3 --tempo 132 --downbeat 2.4 --key Eb
-```
-
-- `--tempo`: beats a minute. Muse settles on the tempo at which the chords change about once
-  a bar, so a tune whose chords each last two bars is read at half the tempo you would count.
-- `--downbeat`: the time in seconds of the first beat of any bar.
-- `--beats-per-bar`: 4 unless given.
-- `--key`: spells the chords and favours those that belong to the key. A blues is usually
-  read a fourth too high without it.
-- `--tuning`: the frequency of A, for a recording that is not at 440.
-- `--from` and `--to`: read part of the recording.
-- `--json FILE`: also save the chart as JSON.
-
-### Finding the notes in a saxophone recording
-
-Put an MP3 of an alto saxophone playing alone in this folder and run:
-
-```bash
-cargo run --release -p muse-cli -- detect solo.mp3 --midi solo.mid
-```
-
-It lists each note at sounding pitch and as written for the alto, with the bar and beat it
-falls on and its note value (quarter, eighth, triplet eighth, 16th and so on), and saves a
-MIDI file of what was played to listen to. The tempo, whether the eighth notes are swung and
-where the bars fall are worked out from the notes.
-
-Some of that only a listener can settle. If the tempo comes out at half or double speed, or
-the bar lines are a beat or two out, give them:
-
-```bash
-cargo run --release -p muse-cli -- detect solo.mp3 --tempo 132 --downbeat 2.4 --score-midi solo-score.mid
-```
-
-`--downbeat` is the time in seconds of the first beat of any bar, `--beats-per-bar` sets a
-time signature other than four beats, and `--feel swing` or `--feel straight` overrides the
-swing that was measured. `--score-midi` saves the notes on the beat at the tempo found; open
-that file in a notation program to see the rhythm as sheet music.
-
-`cargo run -p muse-cli -- --help` lists every command.
+- Collect a progression with roman numerals: add the chord on the keys, pick a suggestion,
+  start from a ii–V–I, a turnaround or a jazz blues, or press **Send to Chords** on the Score
+  screen to bring over the chart's looped bars (or all of it).
+- **Edit any chord:** click it to select it, then change it with the builder, **Replace** it
+  with the chord on the keys, **Insert after** it, or **Remove** it. Drag chords to reorder
+  them. With a chord selected, the arrow keys move along, Alt and an arrow moves the chord,
+  Delete removes it and Esc lets go.
+- **Play and loop it:** each chord is a bar at the tempo and beats you set, with an optional
+  click. Tick **Loop chords**, or Shift-click from the selected chord to another, to loop a
+  stretch. Change a chord while it loops and the new one is heard straight away.
+- See what could come next, after the selected chord or the last one, with the reason for
+  each suggestion.
 
 ## Working on the code
 

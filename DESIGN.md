@@ -304,6 +304,8 @@ used (open question 2).
   tempo is no use: the other tempo that fits ("Count it at 63"), the beats in a bar, and the
   bar line moved a beat earlier or later. Moving the bar line holds the tempo where it is.
   "Work it out again" forgets all three. They are kept with the open recording, not saved.
+- "Send to Chords" makes the looped bars, or the whole chart, the progression on the Chords
+  screen (section 5.6).
 - Saved as MusicXML (bars of slashes, a chord symbol where the chord changes, `N.C.` where
   there is none, written by `muse-score`), as plain text (four bars to a line, a guess
   followed by `?`), and as PDF through the system's print dialog with print styles that leave
@@ -444,6 +446,33 @@ diatonic chords are sevenths by default. If a corpus is used for layer 2, it is 
 
 **Open question:** suggest for what purpose? Writing your own progressions, re-harmonising an
 existing melody, and "what would work here in a jazz standard" want different rankings.
+
+**The progression on the Chords screen (built 2026-12-13).** The chords collected on the
+Chords screen are a progression that can be edited and looped:
+
+- **Editing.** A chord of the progression is selected by clicking it. While it is selected the
+  chord builder changes that chord in place, the chord on the keyboard can replace it or be
+  inserted after it, the suggestions are for what follows it (the rules see the progression up
+  to and including it), and it can be removed. Chords are moved by dragging, or with Alt and an
+  arrow key. Each chord keeps its own voicing.
+- **Playing.** Each chord is one bar at a tempo and a number of beats that can be set, with a
+  click on each beat if wanted. A stretch of chords can be looped (Shift-click from the
+  selected chord). Chords and clicks are scheduled on the audio clock a quarter of a second
+  ahead, so a loop comes round without a gap, and the keys of every chord are worked out in
+  one call (`voice_progression`) whenever the progression changes, so playing never waits on
+  Rust.
+- **Changing it while it plays.** A change to the chord that is sounding is heard at once: it
+  is cut and the new chord struck for the rest of its bar, in time. A change to a chord yet to
+  come is heard when the playing reaches it. Inserting, removing or moving chords keeps the
+  playing where it is; if the chord sounding is removed, the one that takes its place starts
+  at once.
+- **From the Score screen.** "Send to Chords" makes the chart's looped bars, or all of it, the
+  progression: one chord a bar at concert pitch, with the chart's tempo and beats in a bar,
+  each labelled with its bar. Bars with no chord are left out. The Chords screen has major
+  keys only, so a chart in a minor key arrives in its relative major.
+
+Not built: saving a progression, undo, writing changes back to the chart (step C), and a
+count-in.
 
 ### 5.7 Piano keyboard visualiser
 

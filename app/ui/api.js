@@ -33,6 +33,11 @@ export const theory = {
   buildChord: (chord, voicing, key) => invoke('build_chord', { chord, voicing, key }),
   /** The symbol and roman numeral of each chord in a key. */
   romanNumerals: (key, chords) => invoke('roman_numerals', { key, chords }),
+  /**
+   * Every chord of a progression laid out on the keyboard, each in its own voicing: a list of
+   * { chord, voicing }, answered in the same order as buildChord answers one chord.
+   */
+  voiceProgression: (key, chords) => invoke('voice_progression', { key, chords }),
   /** Chords that could come next, with the reason for each. */
   suggestChords: (key, progression) => invoke('suggest_chords', { key, progression }),
 };

@@ -10,6 +10,7 @@
  *   now()                           current audio time in seconds
  *   note(midi, when, seconds, velocity)
  *   chord([midi…], when, seconds, velocity)
+ *                                   answers { stop() }, which silences that chord alone
  *   stopAll()                       silence everything already scheduled
  *   click(when, accented)           a metronome click
  *   makeRecording(samples, rate)    a recording ready to play, from 16-bit samples
@@ -79,14 +80,14 @@ function Engine(ac) {
     return source;
   }
 
-  function piano(midi, when, seconds, velocity) {
+  function piano(midi, when, seconds, velocity, into) {
     const f = hz(midi);
     const out = ac.createGain();
     // The damper falls when the key is released.
     out.gain.setValueAtTime(1, when);
     out.gain.setValueAtTime(1, when + seconds);
     out.gain.setTargetAtTime(0, when + seconds, 0.07);
-    out.connect(voiceBus());
+    out.connect(into || voiceBus());
     const end = when + seconds + 0.5;
 
     // Stiff strings push the upper partials sharp; low strings ring longer.
@@ -134,11 +135,23 @@ function Engine(ac) {
   }
 
   return {
-    note(midi, when, seconds, velocity) {
+    note(midi, when, seconds, velocity, into) {
       const start = Math.max(when, ac.currentTime);
       const length = Math.max(0.06, seconds);
       const force = clamp(velocity == null ? 0.8 : velocity, 0.1, 1);
-      piano(midi, start, length, force);
+      piano(midi, start, length, force, into);
+    },
+    /* A level of its own for some notes, so that they can be silenced together. */
+    group() {
+      const level = ac.createGain();
+      level.connect(voiceBus());
+      return {
+        level,
+        stop() {
+          level.gain.setTargetAtTime(0, ac.currentTime, 0.02);
+          setTimeout(() => level.disconnect(), 400);
+        },
+      };
     },
     stopAll() {
       if (!bus) return;
@@ -182,13 +195,18 @@ export function note(midi, when, seconds, velocity) {
   if (e) e.note(midi, when, seconds, velocity);
 }
 
-/** Plays notes together, rolled very slightly from the bottom, as a hand would. */
+/**
+ * Plays notes together, rolled very slightly from the bottom, as a hand would. Answers with
+ * { stop() }, which silences this chord and nothing else.
+ */
 export function chord(midis, when, seconds, velocity) {
   const e = live();
-  if (!e) return;
+  if (!e) return { stop() {} };
+  const group = e.group();
   midis.slice().sort((a, b) => a - b).forEach((midi, i) => {
-    e.note(midi, when + i * 0.012, seconds, (velocity == null ? 0.7 : velocity) * (i ? 0.92 : 1));
+    e.note(midi, when + i * 0.012, seconds, (velocity == null ? 0.7 : velocity) * (i ? 0.92 : 1), group.level);
   });
+  return { stop: group.stop };
 }
 
 export function stopAll() {

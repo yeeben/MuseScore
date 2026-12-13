@@ -727,6 +727,42 @@ pub fn roman_numerals(key: &str, chords: &[ChordRef]) -> Result<Vec<NamedChord>,
         .collect()
 }
 
+/// One chord of a progression as the front end keeps it: the chord and the voicing it is
+/// played in.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub struct ProgressionChord {
+    /// The chord.
+    pub chord: ChordRef,
+    /// One of the builder's voicings, for example `split`.
+    pub voicing: String,
+}
+
+/// Every chord of a progression laid out on the keyboard in its own voicing, in a key, in one
+/// answer, so the progression can be played without asking again for each chord.
+///
+/// Each chord is as [`build_chord`] gives it: spelled for the key, with its roman numeral, and
+/// in root position when its voicing does not exist for it. A chord that comes more than
+/// once is worked out once.
+pub fn voice_progression(
+    key: &str,
+    chords: &[ProgressionChord],
+) -> Result<Vec<BuiltChord>, ChordsError> {
+    let mut done: Vec<(&ProgressionChord, BuiltChord)> = Vec::new();
+    let mut voiced = Vec::with_capacity(chords.len());
+    for wanted in chords {
+        let built = match done.iter().find(|(other, _)| *other == wanted) {
+            Some((_, built)) => built.clone(),
+            None => {
+                let built = build_chord(&wanted.chord, &wanted.voicing, Some(key))?;
+                done.push((wanted, built.clone()));
+                built
+            }
+        };
+        voiced.push(built);
+    }
+    Ok(voiced)
+}
+
 /// Chords that could follow a progression in a key, best first, each with its reason.
 ///
 /// With an empty progression these are good chords to start on.
@@ -795,6 +831,43 @@ mod tests {
             .filter(|key| key.hand == Some(hand))
             .map(|key| key.midi)
             .collect()
+    }
+
+    #[test]
+    fn a_progression_is_voiced_chord_by_chord_in_one_answer() {
+        let wanted = |symbol: &str, voicing: &str| ProgressionChord {
+            chord: chord(symbol),
+            voicing: voicing.to_string(),
+        };
+        let progression = [
+            wanted("Dm7", "split"),
+            wanted("G7", "shell"),
+            wanted("C", "rootless-a"),
+            wanted("Dm7", "split"),
+        ];
+        let voiced = voice_progression("C major", &progression).unwrap();
+        let symbols: Vec<&str> = voiced.iter().map(|built| built.symbol.as_str()).collect();
+        assert_eq!(symbols, ["Dm7", "G7", "C", "Dm7"]);
+        let numerals: Vec<Option<&str>> = voiced
+            .iter()
+            .map(|built| built.numeral.as_deref())
+            .collect();
+        assert_eq!(numerals, [Some("ii7"), Some("V7"), Some("I"), Some("ii7")]);
+        assert_eq!(voiced[0].voicing, "split");
+        assert_eq!(voiced[1].voicing, "shell");
+        // A triad has no rootless voicing, so it is played in root position.
+        assert_eq!(voiced[2].voicing, "block");
+        assert_eq!(midi(&voiced[2].keys), [48, 52, 55]);
+        // The same chord in the same voicing is laid out the same way each time.
+        assert_eq!(voiced[0], voiced[3]);
+        assert_eq!(
+            voiced[0],
+            build_chord(&chord("Dm7"), "split", Some("C major")).unwrap()
+        );
+
+        assert!(voice_progression("C major", &[]).unwrap().is_empty());
+        assert!(voice_progression("C major", &[wanted("Dm7", "spread")]).is_err());
+        assert!(voice_progression("Q major", &progression).is_err());
     }
 
     #[test]

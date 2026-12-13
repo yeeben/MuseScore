@@ -35,11 +35,12 @@ const state = {
 
 let keyboard = null;
 let asked = 0; // counts requests, so a slow answer cannot overwrite a later one
-let hooks = { toTranscribe: null, toChords: null, recordingSound: () => null };
+let hooks = { toTranscribe: null, toChords: null, toProgression: null, recordingSound: () => null };
 
 /**
  * Sets up the screen. `toTranscribe()` shows the Transcribe screen, `toChords(chord, key)`
- * shows a chord on the Chords screen, and `recordingSound()` answers with the open
+ * shows a chord on the Chords screen, `toProgression(sent)` makes bars of the chart the
+ * progression there (see sendToChords()), and `recordingSound()` answers with the open
  * recording's sound, or null.
  */
 export function startScore(given) {
@@ -77,6 +78,7 @@ export function startScore(given) {
     const chord = chordOnKeyboard();
     if (chord && hooks.toChords) hooks.toChords(chord.chord, state.chart.chords_key);
   });
+  $('sc-to-progression').addEventListener('click', sendToChords);
   $('view-score').addEventListener('keydown', onKeyDown);
   keyboard = new Keyboard($('sc-keyboard'), (midi) => sound.note(midi, sound.now() + 0.01, 0.6, 0.7));
   theory.keyboard('middle').then((keys) => {
@@ -655,6 +657,37 @@ function onKeyDown(event) {
     const cell = $('sc-bars').children[state.shown];
     if (cell && document.activeElement && document.activeElement.classList.contains('chart-bar')) cell.focus();
   }
+}
+
+/*
+ * Sends the looped bars, or the whole chart, to the Chords screen as its progression: one
+ * chord for each bar, at sounding pitch, with the chart's key, tempo and beats in a bar. A bar
+ * with no chord is left out, since a progression has no place for one.
+ */
+function sendToChords() {
+  const chart = state.chart;
+  if (!chart || !hooks.toProgression) return;
+  const loop = loopRange();
+  const bars = loop ? chart.bars.slice(loop.from - 1, loop.to) : chart.bars;
+  const chords = bars
+    .filter((bar) => bar.chord != null)
+    .map((bar) => ({ chord: chart.chords[bar.chord].chord, label: `bar ${bar.number}` }));
+  if (!chords.length) {
+    showError('There are no chords in those bars to send.');
+    return;
+  }
+  stopScore();
+  const which = loop ? `bars ${loop.from} to ${loop.to}` : `all ${bars.length} bars`;
+  const silent = bars.length - chords.length;
+  const left = silent ? ` ${silent} ${silent === 1 ? 'bar' : 'bars'} with no chord ${silent === 1 ? 'was' : 'were'} left out.` : '';
+  const key = chart.chords_key === chart.sounding_key ? chart.chords_key : `${chart.chords_key} (the chart is in ${chart.sounding_key})`;
+  hooks.toProgression({
+    chords,
+    key: chart.chords_key,
+    tempo: chart.tempo_bpm,
+    beatsPerBar: chart.beats_per_bar,
+    note: `From ${which} of ${chart.title}, at concert pitch in ${key}.${left}`,
+  });
 }
 
 /* ---------- Saving and printing ---------- */

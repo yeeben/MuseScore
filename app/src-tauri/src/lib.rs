@@ -33,6 +33,7 @@ pub fn invoke_handler<R: tauri::Runtime>(
         commands::identify_chord,
         commands::build_chord,
         commands::roman_numerals,
+        commands::voice_progression,
         commands::suggest_chords,
         commands::choose_recording,
         commands::open_recording,

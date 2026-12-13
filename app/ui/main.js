@@ -4,7 +4,7 @@
  * Transcribe opens a recording and finds its notes, Score shows its chords as a chart, a bar
  * at a time, and Chords is the keyboard and chord tools.
  */
-import { openChord, startChords } from './chords.js';
+import { openChord, openProgression, startChords, stopChords } from './chords.js';
 import { showScore, startScore, stopScore } from './score.js';
 import * as sound from './sound.js';
 import { recordingSound, startTranscribe, stop as stopTranscribe } from './transcribe.js';
@@ -15,6 +15,7 @@ function show(view) {
   // Nothing keeps playing on a screen that is no longer shown.
   if (view !== 'transcribe') stopTranscribe();
   if (view !== 'score') stopScore();
+  if (view !== 'chords') stopChords();
   for (const item of document.querySelectorAll('.nav-item')) {
     if (item.dataset.view === view) item.setAttribute('aria-current', 'page');
     else item.removeAttribute('aria-current');
@@ -40,6 +41,10 @@ startScore({
   toChords: (chord, key) => {
     show('chords');
     openChord(chord, key);
+  },
+  toProgression: (sent) => {
+    show('chords');
+    openProgression(sent);
   },
   recordingSound,
 });

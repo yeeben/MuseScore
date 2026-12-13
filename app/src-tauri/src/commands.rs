@@ -10,7 +10,8 @@
 
 use crate::chart::{self, ChartChange, ChartView};
 use crate::chords::{
-    self, BuiltChord, ChordOptions, ChordRef, Identified, NamedChord, PianoKey, Suggested,
+    self, BuiltChord, ChordOptions, ChordRef, Identified, NamedChord, PianoKey, ProgressionChord,
+    Suggested,
 };
 use crate::score::{self, LeadSheet};
 use crate::transcribe::{
@@ -56,6 +57,16 @@ pub fn build_chord(
 #[tauri::command]
 pub fn roman_numerals(key: String, chords: Vec<ChordRef>) -> Result<Vec<NamedChord>, String> {
     chords::roman_numerals(&key, &chords).map_err(|error| error.to_string())
+}
+
+/// Every chord of a progression laid out on the keyboard in its own voicing. See
+/// [`chords::voice_progression`].
+#[tauri::command]
+pub fn voice_progression(
+    key: String,
+    chords: Vec<ProgressionChord>,
+) -> Result<Vec<BuiltChord>, String> {
+    chords::voice_progression(&key, &chords).map_err(|error| error.to_string())
 }
 
 /// Chords that could follow a progression in a key, with reasons. See
@@ -486,6 +497,29 @@ mod tests {
                 { "chord": { "root": 9, "quality": "7" }, "symbol": "A7", "numeral": "V7/ii" }
             ])
         );
+    }
+
+    #[test]
+    fn voice_progression_answers_with_the_keys_of_every_chord() {
+        let voiced = invoke(
+            "voice_progression",
+            json!({
+                "key": "C major",
+                "chords": [
+                    { "chord": { "root": 2, "quality": "m7" }, "voicing": "split" },
+                    { "chord": { "root": 7, "quality": "7" }, "voicing": "shell" }
+                ]
+            }),
+        )
+        .unwrap();
+        let voiced = voiced.as_array().unwrap();
+        assert_eq!(voiced.len(), 2);
+        assert_eq!(voiced[0]["symbol"], json!("Dm7"));
+        assert_eq!(voiced[1]["numeral"], json!("V7"));
+        assert_eq!(voiced[1]["voicing"], json!("shell"));
+        assert_eq!(voiced[1]["chord"], json!({ "root": 7, "quality": "7" }));
+        assert!(voiced[0]["keys"][0]["midi"].is_u64());
+        assert!(voiced[0]["keys"][0]["hand"].is_string());
     }
 
     #[test]

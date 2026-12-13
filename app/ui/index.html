@@ -185,6 +185,7 @@
                 <span class="muted">to</span>
                 <input type="number" class="number" id="sc-loop-to" min="1" value="4" aria-label="Last bar of the loop">
               </span>
+              <button type="button" class="button" id="sc-to-progression" title="Make these bars the progression on the Chords screen: the looped bars, or the whole chart">Send to Chords</button>
             </div>
             <div class="actions grid-controls">
               <span class="stepper">
@@ -268,6 +269,7 @@
               <div class="actions">
                 <button type="button" class="button primary" id="play-keys">Play</button>
                 <button type="button" class="button strong" id="add-current">Add to progression</button>
+                <button type="button" class="button" id="replace-selected" hidden>Replace chord</button>
                 <button type="button" class="button" id="clear-keys">Clear keys</button>
                 <span class="muted" id="key-hint"></span>
                 <span class="range-picker" role="group" aria-label="Keyboard range">
@@ -278,7 +280,7 @@
             </section>
 
             <section class="panel" aria-label="Build a chord">
-              <h2>Show a chord on the keys</h2>
+              <h2 id="builder-title">Show a chord on the keys</h2>
               <div class="pill-row" role="group" aria-label="Root" id="root-pills"></div>
               <div class="pill-row" role="group" aria-label="Quality" id="quality-pills"></div>
               <div class="pill-row" role="group" aria-label="Voicing" id="voicing-pills"></div>
@@ -289,12 +291,35 @@
           <aside class="column-side">
             <section class="panel" aria-label="Progression">
               <h2>Progression</h2>
-              <p class="muted" id="progression-empty">Nothing yet. Add the chord on the keyboard, pick a suggestion, or start from a common pattern.</p>
-              <div class="pill-row" id="progression"></div>
-              <div class="pill-row" id="progression-actions">
-                <button type="button" class="button primary" id="play-progression">Play</button>
-                <button type="button" class="button" id="remove-last">Remove last</button>
-                <button type="button" class="button" id="clear-progression">Clear</button>
+              <p class="muted" id="progression-note" hidden></p>
+              <p class="muted" id="progression-empty">Nothing yet. Add the chord on the keyboard, pick a suggestion, start from a common pattern, or send a chart from the Score screen.</p>
+              <div class="progression" id="progression" role="group" aria-label="Chords of the progression"></div>
+              <div class="progression-controls" id="progression-controls">
+                <div class="pill-row">
+                  <button type="button" class="button primary" id="play-progression">Play</button>
+                  <button type="button" class="button" id="remove-chord">Remove last</button>
+                  <button type="button" class="button" id="clear-progression">Clear</button>
+                </div>
+                <div class="pill-row">
+                  <span class="stepper">
+                    <label class="muted" for="progression-tempo">Tempo</label>
+                    <input type="number" class="number" id="progression-tempo" min="40" max="260" value="120">
+                  </span>
+                  <span class="stepper">
+                    <label class="muted" for="progression-beats">Beats a chord</label>
+                    <input type="number" class="number" id="progression-beats" min="1" max="12" value="4">
+                  </span>
+                  <label class="check"><input type="checkbox" id="progression-click"> Click</label>
+                </div>
+                <div class="pill-row">
+                  <label class="check"><input type="checkbox" id="progression-loop"> Loop chords</label>
+                  <span class="stepper">
+                    <input type="number" class="number" id="progression-loop-from" min="1" value="1" aria-label="First chord of the loop">
+                    <span class="muted">to</span>
+                    <input type="number" class="number" id="progression-loop-to" min="1" value="4" aria-label="Last chord of the loop">
+                  </span>
+                </div>
+                <p class="muted small-print">Click a chord to change it with the buttons on the left, and click it again to let go. Drag a chord to move it. Shift-click another chord to loop from the selected one to it. With a chord selected, the arrow keys move along, Alt and an arrow moves the chord, and Delete removes it.</p>
               </div>
               <div class="pill-row presets">
                 <span class="muted">Start from</span>
