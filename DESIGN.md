@@ -370,7 +370,7 @@ user interface reads the current position from it.
 **As built (2026-12-13, step D).** Playing the Score screen plays the recording, and the
 chart follows it: the bar that is sounding is coloured, its chord is lit on the keyboard, and
 the page scrolls to keep it in view. Beside the recording, or without it, the chords can be
-played as two-hand voicings, one on each bar, and a click on each beat with the first accented.
+played in root position, one on each bar, and a click on each beat with the first accented.
 A bar range loops that passage of the recording without a gap; holding Shift and choosing a
 bar sets the range from the marked bar. A count-in is one bar of clicks at the speed of the bar
 that follows. A click on a bar, or the arrow keys, moves the place; the space bar plays and
@@ -415,7 +415,9 @@ offers sixteen qualities, jazz chords first; identification knows every quality 
 `muse-theory`. The voicings are the library's own, which differ a little from the mockup: a
 rootless voicing or shell is given to the left hand, and the two-hand voicing puts the root and
 seventh in the left hand and every other chord tone in the right. A voicing the chord does not
-have (a shell of a triad) is greyed out. Three progressions can be started from: a ii–V–I, a
+have (a shell of a triad) is greyed out. A chord is in root position unless another voicing
+is chosen, on the Chords screen and on the Score screen's keyboard. Three progressions can be
+started from: a ii–V–I, a
 turnaround and a twelve-bar jazz blues. The key selector offers the twelve major keys; minor
 keys work in the commands but have no button yet.
 

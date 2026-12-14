@@ -35,8 +35,8 @@ use std::path::Path;
 pub const BARS_PER_LINE: usize = 4;
 /// A chord less sure than this is drawn as a guess. The same line `muse chords` draws.
 const UNSURE_BELOW: f32 = 0.2;
-/// The voicing the keyboard shows a chord of the chart in: both hands.
-const VOICING: &str = "split";
+/// The voicing the keyboard shows and plays a chord of the chart in: root position.
+const VOICING: &str = "block";
 
 /// Why a chart could not be made or saved.
 #[derive(Debug, Clone, PartialEq)]

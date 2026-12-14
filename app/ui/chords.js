@@ -29,8 +29,8 @@ import * as sound from './sound.js';
 
 /** How many suggestions are listed; Rust ranks them, so these are the best ones. */
 const MAX_SUGGESTIONS = 6;
-/** The voicing used when a chord arrives from the progression or a suggestion. */
-const TWO_HANDS = 'split';
+/** The voicing a chord gets unless another is chosen: root position. */
+const DEFAULT_VOICING = 'block';
 /* How far ahead the progression is scheduled, and how often the schedule is topped up. */
 const AHEAD_SECONDS = 0.25;
 const EVERY_MS = 60;
@@ -71,7 +71,7 @@ const element = (id) => document.getElementById(id);
 const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
 
 function entry(chord, voicing, label) {
-  return { id: nextId++, chord, voicing: voicing || TWO_HANDS, label: label || null };
+  return { id: nextId++, chord, voicing: voicing || DEFAULT_VOICING, label: label || null };
 }
 
 function indexOf(id) {
@@ -166,7 +166,7 @@ async function showChord(chord, voicing, changes) {
  */
 export function openChord(chord, key) {
   stopProgression();
-  showChord(chord, TWO_HANDS, key ? { key, selected: null } : { selected: null });
+  showChord(chord, DEFAULT_VOICING, key ? { key, selected: null } : { selected: null });
 }
 
 /**
@@ -179,7 +179,7 @@ export function openProgression({ chords, key, tempo, beatsPerBar, note }) {
   stopProgression();
   Object.assign(state, {
     key: key || state.key,
-    progression: chords.map((chord) => entry(chord.chord, TWO_HANDS, chord.label)),
+    progression: chords.map((chord) => entry(chord.chord, DEFAULT_VOICING, chord.label)),
     selected: null,
     tempo: clamp(Math.round(tempo || state.tempo), 40, 260),
     beatsPerBar: clamp(Math.round(beatsPerBar || state.beatsPerBar), 1, 12),
@@ -579,7 +579,7 @@ function draw() {
   // Chord builder. Until a chord is built, the buttons start from the one Rust suggests.
   // With a chord of the progression selected, they change that chord.
   const current = built ? built.chord : options.current;
-  const voicing = built ? built.voicing : 'block';
+  const voicing = built ? built.voicing : DEFAULT_VOICING;
   const build = (chord, kind) => () => {
     if (editing) changeSelected(chord, kind);
     else showChord(chord, kind, {});
@@ -628,7 +628,7 @@ function draw() {
       pick: () => {
         showNote('');
         setProgression(
-          preset.chords.map((chord) => entry(chord, TWO_HANDS)),
+          preset.chords.map((chord) => entry(chord, DEFAULT_VOICING)),
           null,
         );
         refresh();
@@ -654,7 +654,7 @@ function draw() {
         h('span', { class: 'heading' }, h('span', { class: 'symbol' }), h('span', { class: 'numeral' })),
         h('span', { class: 'muted reason' }),
       );
-      button.addEventListener('click', () => insertChord(button.item.chord, TWO_HANDS));
+      button.addEventListener('click', () => insertChord(button.item.chord, DEFAULT_VOICING));
       return button;
     },
     (button, suggestion) => {
@@ -813,7 +813,7 @@ export function startChords() {
   element('play-keys').addEventListener('click', () => strike(1.8));
   element('add-current').addEventListener('click', () => {
     const top = view && topChord();
-    if (top) insertChord(top.chord, state.built ? state.built.voicing : TWO_HANDS);
+    if (top) insertChord(top.chord, state.built ? state.built.voicing : DEFAULT_VOICING);
   });
   element('replace-selected').addEventListener('click', () => {
     const top = view && topChord();
