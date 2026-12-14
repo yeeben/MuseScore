@@ -1,5 +1,5 @@
 /*
- * Draws guitar chord shapes as chord boxes, and a progression as tab.
+ * Draws guitar chord shapes as chord boxes.
  *
  * Everything drawn comes from Rust (the guitar_chords command): which string is pressed at
  * which fret, by which finger, and the note and chord tone it sounds. This file only lays it
@@ -105,18 +105,6 @@ export function drawShapes(container, chord, chosen, onPick) {
       button.classList.toggle('selected', index === chosen);
       button.setAttribute('aria-pressed', String(index === chosen));
       button.setAttribute('aria-label', spoken(shape, chord.symbol));
-    },
-  );
-}
-
-/** Draws tab: a list of lines, each the chord names and then the six strings. */
-export function drawTab(container, lines) {
-  syncList(
-    container,
-    lines,
-    () => h('pre', { class: 'tab-line' }),
-    (pre, line) => {
-      pre.textContent = line.join('\n');
     },
   );
 }

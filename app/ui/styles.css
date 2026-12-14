@@ -1261,20 +1261,3 @@ input.text {
   fill: var(--muted);
 }
 
-.guitar-tab {
-  margin-top: 12px;
-}
-
-.guitar-tab h3 {
-  margin: 0 0 6px;
-  font-size: 14px;
-}
-
-.tab-line {
-  margin: 0 0 10px;
-  overflow-x: auto;
-  font-family: ui-monospace, Menlo, monospace;
-  font-size: 12px;
-  line-height: 1.35;
-  color: var(--text);
-}

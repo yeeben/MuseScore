@@ -16,7 +16,7 @@ application with its core written in Rust.
 
 | Part | State |
 |------|-------|
-| **Chords screen**: name the chord on the keyboard, build chords in a voicing, collect a progression, see what could come next, and show it all for guitar as chord boxes and tab | Built |
+| **Chords screen**: name the chord on the keyboard, build chords in a voicing, collect a progression, see what could come next, and show it for guitar as chord boxes with fingering, played on a sampled guitar | Built |
 | **Melody screen**: which notes go well with each chord of the progression, sorted into chord tones, tensions and notes to use with care, with the scale that fits and why, for your instrument, how to move into the next chord, and playing along with each chord's notes lit as it sounds | Built |
 | **Transcribe screen**: an MP3 as a spectrogram with the detected notes and the beat drawn on it, and both can be corrected | Built for alto saxophone |
 | **Score screen**: the chords of the open recording as a chart, one chord to a bar, for any of five instruments, following the recording as it plays, with loop and export | Built |
@@ -144,9 +144,10 @@ recording takes a few seconds. It is the same reading `muse chords` prints.
 - **Guitar:** press **Guitar** at the top right. The keyboard gives way to chord boxes for the
   chord on show: up to five ways to play it, from the open position up the neck, each with
   its fingers (1 is the first finger), barre, open and unplayed strings, and the note and chord
-  tone under every string. Click a box to choose it and hear it strummed. The progression is
-  written as tab underneath, one shape a chord, picked so the hand moves as little as it can,
-  and **Play** strums those shapes. The sound is still the piano. **Piano** switches back.
+  tone under every string. Click a box to choose it and hear it strummed on a sampled
+  nylon-string guitar. **Play** on the progression strums one shape a chord, picked so the
+  hand moves as little as it can, and the boxes follow the chord that is sounding. **Piano**
+  switches back.
 
 ### Melody
 
@@ -202,10 +203,12 @@ the screen stops it.
   window everything it shows, straight from the crates above.
 - [app/ui](app/ui/): what the window draws. Plain HTML, CSS and JavaScript with no framework,
   no build step and no music logic of its own.
-- [app/src-tauri/sounds](app/src-tauri/sounds/): the piano. A SoundFont of a Kawai upright
-  piano, FreePats' "Upright Piano KW" (2022-02-21, 55 MB, CC0 public domain), with its readme
-  and licence. The app renders keys from it with the `rustysynth` crate and bundles it as a
-  resource; if it is missing the screens fall back to a synthesised piano.
+- [app/src-tauri/sounds](app/src-tauri/sounds/): the instruments. A SoundFont of a Kawai
+  upright piano, FreePats' "Upright Piano KW" (2022-02-21, 55 MB), and one of a nylon-string
+  guitar, FreePats' "Spanish classical guitar" (2019-06-18, 20 MB), both CC0 public domain,
+  with their readmes and the licence. The app renders notes from them with the
+  `rustysynth` crate and bundles them as resources; if one is missing the screens fall back to
+  a synthesised piano.
 - [app/ui/vendor](app/ui/vendor/README.md): Verovio, the engraver that drew the lead sheet the
   Score screen used to show. Nothing loads it now that the screen is a chord chart; it is a
   copy of the published file (7.4 MB, LGPL-3.0).

@@ -16,7 +16,7 @@ use crate::chords::{
 };
 use crate::guitar::{self, GuitarView};
 use crate::melody::{self, MelodyView};
-use crate::piano::{self, PianoState};
+use crate::piano::{self, PianoState, Sound};
 use crate::score::{self, LeadSheet};
 use crate::transcribe::{
     GridChange, NoteChange, RecordingInfo, Session, SpectrogramInfo, TranscriptionView, Workspace,
@@ -352,24 +352,32 @@ pub fn melody_choices(
     melody::melody_choices(&key, &chords, loops, &instrument).map_err(|error| error.to_string())
 }
 
-/// The sound of one piano key, `midi`, struck at `velocity` (1 to 127), as a WAV file. See
-/// [`piano::Piano::note`]. The SoundFont is loaded the first time, from the application's
-/// resources or, while working on the code, from beside its sources.
+/// The sound of one note, `midi`, struck at `velocity` (1 to 127), as a WAV file: of the piano,
+/// or of the guitar when `sound` is `guitar`. See [`piano::Piano::note`]. Each SoundFont is
+/// loaded the first time, from the application's resources or, while working on the code,
+/// from beside its sources.
 #[tauri::command(async)]
 pub fn piano_note<R: tauri::Runtime>(
     app: tauri::AppHandle<R>,
     piano: State<'_, PianoState>,
     midi: u8,
     velocity: u8,
+    sound: Option<String>,
 ) -> Result<Response, String> {
+    let sound = match sound.as_deref() {
+        None => Sound::Piano,
+        Some(name) => {
+            Sound::named(name).ok_or_else(|| format!("there is no sound called {name}"))?
+        }
+    };
     let mut places = Vec::new();
     if let Ok(resources) = app.path().resource_dir() {
         places.push(resources.join("sounds"));
     }
     places.push(piano::source_folder());
     piano
-        .piano(&places)
-        .and_then(|piano| piano.note(midi, velocity))
+        .instrument(sound, &places)
+        .and_then(|instrument| instrument.note(midi, velocity))
         .map(Response::new)
         .map_err(|error| error.to_string())
 }
@@ -486,7 +494,23 @@ mod tests {
         let refused = app
             .invoke("piano_note", json!({ "midi": 12, "velocity": 96 }))
             .unwrap_err();
-        assert!(refused.as_str().unwrap().contains("not a key"), "{refused}");
+        assert!(refused.as_str().unwrap().contains("outside"), "{refused}");
+        let guitar = app.bytes_with(
+            "piano_note",
+            json!({ "midi": 40, "velocity": 96, "sound": "guitar" }),
+        );
+        assert_eq!(&guitar[..4], b"RIFF");
+        assert_ne!(
+            guitar,
+            app.bytes_with("piano_note", json!({ "midi": 40, "velocity": 96 }))
+        );
+        let no_sound = app
+            .invoke(
+                "piano_note",
+                json!({ "midi": 40, "velocity": 96, "sound": "banjo" }),
+            )
+            .unwrap_err();
+        assert!(no_sound.as_str().unwrap().contains("banjo"), "{no_sound}");
     }
 
     #[test]

@@ -589,11 +589,12 @@ piano chords sound the same; the player tells the Melody screen each chord as it
 screen selects that card. There is still no melody played and no rhythm suggested. The half
 step below a chord tone keeps a white key's own name (F under F♯, not E♯).
 
-### 5.9 Guitar shapes and tab
+### 5.9 Guitar shapes
 
 **Decision (2026-12-13).** The Chords screen can show its chords for guitar instead of piano:
-a Piano/Guitar switch replaces the keyboard with chord boxes for the chord on show and adds
-the progression as tab. Standard tuning only, for now.
+a Piano/Guitar switch replaces the keyboard with chord boxes for the chord on show, played on
+a sampled guitar. Standard tuning only, for now. A tab of the progression under it was tried
+and taken out again: it made the side column too long.
 
 **As built (2026-12-13).** `muse_theory::guitar` searches the neck, four frets at a time, for
 every set of frets whose lowest note is the chord's bass, that holds every tone the chord
@@ -606,11 +607,18 @@ only when nothing above the fourth fret is pressed. Each shape is scored (more s
 tone held, fewer fingers, a small stretch, no gap) and the best at each place on the neck,
 two frets apart, are kept, five at most, so C comes out as x32010 first, F as 133211, and
 higher shapes after. For a progression a dynamic search picks one shape a chord, weighing each
-shape's score against how far the hand moves, and the tab writes those shapes four chords to
-a line. The `guitar_chords` command spells everything for the key; the web view only draws
-the boxes (SVG) and prints the tab. Playing strums the shape's notes on the piano, a string
-every 35 ms. Not done yet: other tunings, a capo, choosing a progression chord's shape by
-hand, guitar on the Score and Melody screens, and a guitar sound.
+shape's score against how far the hand moves; `muse_theory::guitar::tab` can still write
+those shapes as tab, though no screen shows it. The `guitar_chords` command spells everything
+for the key; the web view only draws the boxes (SVG). Playing strums the shape's notes a
+string every 35 ms on FreePats' "Spanish classical guitar", a nylon-string guitar published
+under CC0 like the piano (its readme sits beside it in `app/src-tauri/sounds`). The
+steel-string guitar FreePats also offers was tried first; the nylon string was preferred. The
+`piano_note` command renders a guitar note when asked for the `guitar` sound, from E2 to E6;
+sound.js keeps those notes apart from the piano's and brings them up a little to the piano's
+loudness, with a slightly slower release. The suggestions
+moved into the main column, between the chord builder and Start from, so the side column is
+only the progression. Not done yet: other tunings, a capo, choosing a progression chord's shape
+by hand, and guitar on the Score and Melody screens.
 
 ---
 

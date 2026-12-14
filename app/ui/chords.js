@@ -15,8 +15,8 @@
  *                from, such as "bar 9", for chords sent from the Score screen
  *   selected     the id of the chord of the progression being edited, or null
  *   instrument   'piano' or 'guitar': what the chord on show and the progression are shown
- *                for. On the guitar the keyboard gives way to chord boxes and the progression
- *                is also written as tab
+ *                for. On the guitar the keyboard gives way to chord boxes, and the
+ *                progression plays the shapes chosen for it
  *   shape        which of the chord on show's guitar shapes is chosen, counting from 0
  *   tempo, beatsPerBar, click, loop, loopFrom, loopTo
  *                how the progression plays: each chord is one bar, and the loop runs from
@@ -28,7 +28,7 @@
  */
 import { theory } from './api.js';
 import { h, syncList } from './dom.js';
-import { drawShapes, drawTab } from './guitar.js';
+import { drawShapes } from './guitar.js';
 import { Keyboard } from './keyboard.js';
 import * as sound from './sound.js';
 
@@ -41,8 +41,8 @@ const AHEAD_SECONDS = 0.25;
 const EVERY_MS = 60;
 /* How far the pointer moves before a press on a chord becomes a drag. */
 const DRAG_PIXELS = 6;
-/* The seconds between strings when a guitar shape is strummed. */
-const STRUM = 0.035;
+/* How a guitar shape is played: strummed on the guitar, a string every 35 ms. */
+const GUITAR = { sound: 'guitar', spread: 0.035 };
 
 const state = {
   key: 'C major',
@@ -171,7 +171,8 @@ async function refresh() {
     // The piano's keys for every chord here, fetched now so that the first time round plays
     // on time.
     const guitarKeys = guitar ? [...view.shapes.values()].flatMap((shape) => (shape ? shape.midi : [])) : [];
-    sound.prepare([...state.pressed, ...steps.flatMap(keysOf), ...guitarKeys, ...currentShapeKeys()], 0.7);
+    sound.prepare([...state.pressed, ...steps.flatMap(keysOf)], 0.7);
+    if (guitar) sound.prepare([...guitarKeys, ...currentShapeKeys()], 0.7, GUITAR);
     showError('');
     draw();
     syncPlayback();
@@ -193,7 +194,7 @@ function currentShapeKeys() {
 function strike(seconds) {
   if (state.instrument === 'guitar') {
     const keys = currentShapeKeys();
-    if (keys.length) sound.chord(keys, sound.now() + 0.02, seconds || 1.4, 0.7, STRUM);
+    if (keys.length) sound.chord(keys, sound.now() + 0.02, seconds || 1.4, 0.7, GUITAR);
     return;
   }
   if (state.pressed.length) sound.chord(state.pressed, sound.now() + 0.02, seconds || 1.4, 0.7);
@@ -441,8 +442,8 @@ function stopProgression() {
 function strikeSlot(slot, from) {
   const keys = view ? chordKeys(slot.id) : [];
   slot.keys = keys.join(' ');
-  const spread = state.instrument === 'guitar' ? STRUM : undefined;
-  slot.handle = keys.length ? sound.chord(keys, from, Math.max(0.15, (slot.end - from) * 0.95), 0.7, spread) : null;
+  const how = state.instrument === 'guitar' ? GUITAR : undefined;
+  slot.handle = keys.length ? sound.chord(keys, from, Math.max(0.15, (slot.end - from) * 0.95), 0.7, how) : null;
 }
 
 function schedule() {
@@ -760,7 +761,7 @@ function draw() {
   if (playing) showSounding();
 }
 
-/** Shows the keyboard or the guitar, and on the guitar the chord boxes and the tab. */
+/** Shows the keyboard or the guitar, and on the guitar the chord boxes. */
 function drawGuitar() {
   const guitarMode = state.instrument === 'guitar';
   element('show-piano').setAttribute('aria-pressed', String(!guitarMode));
@@ -771,9 +772,7 @@ function drawGuitar() {
   element('guitar-area').hidden = !guitarMode;
   element('guitar-builder-note').hidden = !guitarMode;
   const guitar = guitarMode ? view.guitar : null;
-  element('guitar-tab-area').hidden = !guitar || guitar.tab.length === 0;
   if (!guitar) return;
-  drawTab(element('guitar-tab'), guitar.tab);
   // While the progression plays, the boxes show the chord that is sounding (showSounding()).
   if (playing && playing.shownId != null) return;
   const current = guitar.current;

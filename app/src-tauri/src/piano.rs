@@ -1,8 +1,10 @@
-//! The piano that every screen plays: notes rendered from a SoundFont of a real piano.
+//! The piano that every screen plays, and the guitar the Chords screen's guitar view plays:
+//! notes rendered from SoundFonts of real instruments.
 //!
-//! The SoundFont is the FreePats "Upright Piano KW", recordings of a Kawai upright piano
-//! published under CC0 (public domain); its readme and licence sit beside it in
-//! `app/src-tauri/sounds`. [`rustysynth`] plays it.
+//! Both SoundFonts come from FreePats and sit with their readmes and licences in
+//! `app/src-tauri/sounds`: the "Upright Piano KW", recordings of a Kawai upright piano, and the
+//! "Spanish classical guitar", recordings of a nylon-string guitar, both published under CC0
+//! (public domain). [`rustysynth`] plays them.
 //!
 //! The web view still does the playing, because it owns the clock that every screen's playback
 //! keeps time by. What it gets from here is the sound of one key: [`Piano::note`] renders a key
@@ -10,6 +12,7 @@
 //! keeps, and plays as often as it likes, cutting it short with the damper when the note is
 //! shorter.
 
+use std::collections::HashMap;
 use std::fmt;
 use std::fs::File;
 use std::io::BufReader;
@@ -18,8 +21,54 @@ use std::sync::{Arc, Mutex};
 
 use rustysynth::{SoundFont, Synthesizer, SynthesizerSettings};
 
-/// The SoundFont's file name, in `app/src-tauri/sounds` and in the bundle's resources.
+/// The piano SoundFont's file name, in `app/src-tauri/sounds` and in the bundle's resources.
 pub const SOUND_FONT: &str = "UprightPianoKW-20220221.sf2";
+
+/// The guitar SoundFont's file name, beside the piano's.
+pub const GUITAR_SOUND_FONT: &str = "SpanishClassicalGuitar-20190618.sf2";
+
+/// The instruments there are sounds of.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Sound {
+    /// The upright piano, every key from A0 to C8.
+    Piano,
+    /// The nylon-string guitar, from the low E (E2) to E6.
+    Guitar,
+}
+
+impl Sound {
+    /// The sound named by the front end: `piano` or `guitar`.
+    pub fn named(name: &str) -> Option<Sound> {
+        match name {
+            "piano" => Some(Sound::Piano),
+            "guitar" => Some(Sound::Guitar),
+            _ => None,
+        }
+    }
+
+    /// The SoundFont's file name.
+    pub fn file(self) -> &'static str {
+        match self {
+            Sound::Piano => SOUND_FONT,
+            Sound::Guitar => GUITAR_SOUND_FONT,
+        }
+    }
+
+    /// The lowest and highest MIDI notes it has.
+    pub fn range(self) -> (u8, u8) {
+        match self {
+            Sound::Piano => (21, 108),
+            Sound::Guitar => (40, 88),
+        }
+    }
+
+    fn name(self) -> &'static str {
+        match self {
+            Sound::Piano => "piano",
+            Sound::Guitar => "guitar",
+        }
+    }
+}
 
 /// Samples a second in the rendered notes.
 pub const SAMPLE_RATE: u32 = 44_100;
@@ -38,53 +87,63 @@ pub enum PianoError {
     Missing(String),
     /// The file was read but is not a SoundFont rustysynth can play.
     Unreadable(String),
-    /// The key is not one of a piano's 88.
+    /// The note is outside the instrument's range: not one of a piano's 88 keys, or below
+    /// the guitar's low E or above its top note.
     NotAKey(u8),
 }
 
 impl fmt::Display for PianoError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            PianoError::Missing(why) => write!(f, "the piano's sounds could not be found: {why}"),
-            PianoError::Unreadable(why) => write!(f, "the piano's sounds could not be read: {why}"),
-            PianoError::NotAKey(midi) => write!(f, "MIDI note {midi} is not a key on a piano"),
+            PianoError::Missing(why) => {
+                write!(f, "the instrument's sounds could not be found: {why}")
+            }
+            PianoError::Unreadable(why) => {
+                write!(f, "the instrument's sounds could not be read: {why}")
+            }
+            PianoError::NotAKey(midi) => {
+                write!(f, "MIDI note {midi} is outside the instrument's range")
+            }
         }
     }
 }
 
 impl std::error::Error for PianoError {}
 
-/// A loaded SoundFont, ready to render keys.
+/// A loaded SoundFont, ready to render notes.
 pub struct Piano {
     font: Arc<SoundFont>,
+    sound: Sound,
 }
 
 impl Piano {
-    /// Loads the SoundFont at `path`.
+    /// Loads the SoundFont at `path`, of the instrument `sound`.
     ///
     /// # Errors
     ///
     /// [`PianoError::Missing`] if the file cannot be opened, [`PianoError::Unreadable`] if it
     /// is not a SoundFont.
-    pub fn load(path: &Path) -> Result<Piano, PianoError> {
+    pub fn load(path: &Path, sound: Sound) -> Result<Piano, PianoError> {
         let file = File::open(path)
             .map_err(|error| PianoError::Missing(format!("{}: {error}", path.display())))?;
         let font = SoundFont::new(&mut BufReader::new(file))
             .map_err(|error| PianoError::Unreadable(format!("{}: {error}", path.display())))?;
         Ok(Piano {
             font: Arc::new(font),
+            sound,
         })
     }
 
-    /// The sound of one key, `midi` (21 to 108), struck at `velocity` (1 to 127), held for
-    /// [`HOLD_SECONDS`] and let go: a 16-bit stereo WAV file at [`SAMPLE_RATE`]. Silence at
-    /// the end is cut off.
+    /// The sound of one note, `midi` (within [`Sound::range`]), struck or plucked at
+    /// `velocity` (1 to 127), held for [`HOLD_SECONDS`] and let go: a 16-bit stereo WAV file
+    /// at [`SAMPLE_RATE`]. Silence at the end is cut off.
     ///
     /// # Errors
     ///
-    /// [`PianoError::NotAKey`] for a note outside the piano's range.
+    /// [`PianoError::NotAKey`] for a note outside the instrument's range.
     pub fn note(&self, midi: u8, velocity: u8) -> Result<Vec<u8>, PianoError> {
-        if !(21..=108).contains(&midi) {
+        let (lowest, highest) = self.sound.range();
+        if !(lowest..=highest).contains(&midi) {
             return Err(PianoError::NotAKey(midi));
         }
         let mut settings = SynthesizerSettings::new(SAMPLE_RATE as i32);
@@ -138,11 +197,11 @@ fn wav(left: &[f32], right: &[f32]) -> Vec<u8> {
     bytes
 }
 
-/// The piano as the application keeps it: loaded the first time a note is asked for, from the
-/// first of a list of places where the SoundFont may be.
+/// The instruments as the application keeps them: each loaded the first time one of its notes
+/// is asked for, from the first of a list of places where its SoundFont may be.
 #[derive(Default)]
 pub struct PianoState {
-    loaded: Mutex<Option<Arc<Piano>>>,
+    loaded: Mutex<HashMap<Sound, Arc<Piano>>>,
 }
 
 impl PianoState {
@@ -153,21 +212,37 @@ impl PianoState {
     ///
     /// As [`Piano::load`]; [`PianoError::Missing`] if no place holds the file.
     pub fn piano(&self, places: &[PathBuf]) -> Result<Arc<Piano>, PianoError> {
+        self.instrument(Sound::Piano, places)
+    }
+
+    /// An instrument, loading it from the first of `places` that holds its SoundFont if it is
+    /// not loaded yet.
+    ///
+    /// # Errors
+    ///
+    /// As [`Piano::load`]; [`PianoError::Missing`] if no place holds the file.
+    pub fn instrument(&self, sound: Sound, places: &[PathBuf]) -> Result<Arc<Piano>, PianoError> {
         let mut loaded = self
             .loaded
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
-        if let Some(piano) = loaded.as_ref() {
-            return Ok(Arc::clone(piano));
+        if let Some(instrument) = loaded.get(&sound) {
+            return Ok(Arc::clone(instrument));
         }
+        let file = sound.file();
         let path = places
             .iter()
-            .map(|place| place.join(SOUND_FONT))
+            .map(|place| place.join(file))
             .find(|path| path.is_file())
-            .ok_or_else(|| PianoError::Missing(format!("{SOUND_FONT} is in none of {places:?}")))?;
-        let piano = Arc::new(Piano::load(&path)?);
-        *loaded = Some(Arc::clone(&piano));
-        Ok(piano)
+            .ok_or_else(|| {
+                PianoError::Missing(format!(
+                    "the {} ({file}) is in none of {places:?}",
+                    sound.name()
+                ))
+            })?;
+        let instrument = Arc::new(Piano::load(&path, sound)?);
+        loaded.insert(sound, Arc::clone(&instrument));
+        Ok(instrument)
     }
 }
 
@@ -240,6 +315,25 @@ mod tests {
                 .unwrap()
         };
         assert!(peak(110) > peak(40));
+    }
+
+    #[test]
+    fn the_guitar_sounds_from_its_low_e_and_refuses_notes_below_it() {
+        let guitar = PianoState::default()
+            .instrument(Sound::Guitar, &[source_folder()])
+            .expect("the guitar SoundFont should load");
+        let samples = samples(&guitar.note(40, 90).unwrap());
+        let strike = samples[..(0.3 * SAMPLE_RATE as f32) as usize * 2]
+            .iter()
+            .map(|s| s.unsigned_abs())
+            .max()
+            .unwrap();
+        assert!(strike > 2000, "the low E is heard: {strike}");
+        assert!(guitar.note(79, 90).is_ok());
+        assert_eq!(guitar.note(39, 90).err(), Some(PianoError::NotAKey(39)));
+        assert_eq!(guitar.note(89, 90).err(), Some(PianoError::NotAKey(89)));
+        assert_eq!(Sound::named("guitar"), Some(Sound::Guitar));
+        assert_eq!(Sound::named("banjo"), None);
     }
 
     #[test]

@@ -1,5 +1,5 @@
 //! The guitar view of the Chords screen: chord shapes for the chord on show and for each chord of
-//! the progression, and the progression written as tab.
+//! the progression.
 //!
 //! The shapes come from [`muse_theory::guitar`]; this module spells them for the key and puts
 //! them in the form the screen draws: one entry a string, low E first, with its fret, finger,
@@ -68,9 +68,6 @@ pub struct GuitarView {
     pub current: Option<GuitarChord>,
     /// Each chord of the progression.
     pub progression: Vec<GuitarChord>,
-    /// The progression as tab, four chords a line: each line is the chord symbols and then the
-    /// six strings, high e first.
-    pub tab: Vec<Vec<String>>,
 }
 
 fn shape_view(shape: &GuitarShape) -> ShapeView {
@@ -98,7 +95,7 @@ fn shape_view(shape: &GuitarShape) -> ShapeView {
     }
 }
 
-/// Shapes for the chord on show and the progression in a key, with the progression's tab.
+/// Shapes for the chord on show and the progression in a key.
 pub fn guitar_chords(
     key: &str,
     current: Option<&ChordRef>,
@@ -125,15 +122,6 @@ pub fn guitar_chords(
         .map(|stored| stored.chord(Some(&key)))
         .collect::<Result<Vec<Chord>, ChordsError>>()?;
     let chosen = guitar::progression_shapes(&chords);
-    let tab = guitar::tab(
-        &chords
-            .iter()
-            .zip(&chosen)
-            .map(|(chord, (shapes, index))| {
-                (chord.symbol(), index.map(|index| shapes[index].frets()))
-            })
-            .collect::<Vec<_>>(),
-    );
     let progression = chords
         .iter()
         .zip(chosen)
@@ -146,7 +134,6 @@ pub fn guitar_chords(
     Ok(GuitarView {
         current,
         progression,
-        tab,
     })
 }
 
@@ -173,7 +160,6 @@ mod tests {
         assert_eq!(open.strings[2].degree.as_deref(), Some("3"));
         assert_eq!(open.strings[0].fret, None);
         assert!(view.progression.is_empty());
-        assert!(view.tab.is_empty());
     }
 
     #[test]
@@ -191,7 +177,7 @@ mod tests {
     }
 
     #[test]
-    fn the_progression_is_spelled_for_the_key_and_written_as_tab() {
+    fn the_progression_is_spelled_for_the_key() {
         let chords = [stored("Gm7"), stored("C7"), stored("Fmaj7")];
         let view = guitar_chords("F major", None, &chords).unwrap();
         assert!(view.current.is_none());
@@ -202,11 +188,6 @@ mod tests {
             .collect();
         assert_eq!(symbols, ["Gm7", "C7", "Fmaj7"]);
         assert!(view.progression.iter().all(|chord| chord.chosen.is_some()));
-        assert_eq!(view.tab.len(), 1);
-        assert_eq!(view.tab[0].len(), 7);
-        assert!(view.tab[0][0].contains("Gm7"));
-        assert!(view.tab[0][1].starts_with("e|"));
-        assert!(view.tab[0][6].starts_with("E|"));
     }
 
     #[test]

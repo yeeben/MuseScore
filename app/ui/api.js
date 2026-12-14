@@ -116,10 +116,13 @@ export const melody = {
 };
 
 /*
- * The piano every screen plays. Rust renders one key at a time from a SoundFont of a real
- * piano; sound.js decodes each key once and keeps it.
+ * The piano every screen plays, and the guitar of the guitar view. Rust renders one note at a
+ * time from a SoundFont of the real instrument; sound.js decodes each note once and keeps it.
  */
 export const piano = {
-  /** The sound of one key struck at a MIDI velocity (1 to 127), as the bytes of a WAV file. */
-  note: (midi, velocity) => invoke('piano_note', { midi, velocity }),
+  /**
+   * The sound of one note struck at a MIDI velocity (1 to 127), as the bytes of a WAV file:
+   * the piano's, or the guitar's when `sound` is 'guitar'.
+   */
+  note: (midi, velocity, sound) => invoke('piano_note', { midi, velocity, sound }),
 };
