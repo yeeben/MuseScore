@@ -724,6 +724,7 @@ h2.large {
 }
 
 input.number,
+input.text,
 select {
   min-height: 32px;
   padding: 0 8px;
@@ -736,6 +737,19 @@ select {
 
 input.number {
   width: 64px;
+}
+
+input.text {
+  flex: 1 1 320px;
+  min-width: 0;
+}
+
+.link-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
 }
 
 .sounding.written {

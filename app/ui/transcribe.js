@@ -44,7 +44,20 @@ let onEngrave = null;
 export function startTranscribe(engrave) {
   onEngrave = engrave;
   $('tr-choose').addEventListener('click', chooseRecording);
-  $('tr-change').addEventListener('click', chooseRecording);
+  // Changing the recording goes back to the choices: a file, or a YouTube link.
+  $('tr-change').addEventListener('click', () => {
+    stop();
+    showError('');
+    showStage('empty');
+  });
+  $('tr-keep').addEventListener('click', () => {
+    showError('');
+    showStage('review');
+  });
+  $('tr-link-form').addEventListener('submit', (event) => {
+    event.preventDefault();
+    fetchFromYoutube();
+  });
   $('tr-engrave').addEventListener('click', () => {
     stop();
     if (onEngrave) onEngrave();
@@ -143,13 +156,14 @@ function showStage(stage) {
   $('tr-working').hidden = stage !== 'working';
   $('tr-review').hidden = stage !== 'review';
   $('tr-change').hidden = stage !== 'review';
+  $('tr-keep').hidden = stage !== 'empty' || !state.recording;
   $('tr-engrave').hidden = stage !== 'review' || !onEngrave;
 }
 
-function showSteps(done) {
+function showSteps(done, steps) {
   syncList(
     $('tr-steps'),
-    STEPS,
+    steps || STEPS,
     () => h('div', { class: 'step' }, h('span', { class: 'mark' }), h('span', {})),
     (row, label, index) => {
       row.classList.toggle('done', index < done);
@@ -170,6 +184,34 @@ async function chooseRecording() {
     return;
   }
   if (path) await openRecording(path);
+}
+
+/* Fetches the sound of the YouTube video whose link is in the box, then opens it. */
+async function fetchFromYoutube() {
+  if (state.busy) return;
+  const link = $('tr-link').value.trim();
+  if (!link) {
+    $('tr-link').focus();
+    return;
+  }
+  showError('');
+  stop();
+  state.busy = true;
+  $('tr-working-title').textContent = 'Fetching the sound from YouTube';
+  showStage('working');
+  showSteps(0, ['Fetching the sound from YouTube (this can take a minute)', ...STEPS]);
+  let path;
+  try {
+    path = await transcribe.fetchYoutube(link);
+  } catch (error) {
+    showStage('empty');
+    showError(error);
+    return;
+  } finally {
+    state.busy = false;
+  }
+  $('tr-link').value = '';
+  await openRecording(path);
 }
 
 async function openRecording(path) {

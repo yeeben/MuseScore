@@ -20,7 +20,7 @@
         <header class="view-header">
           <h1>Transcribe</h1>
           <span class="muted" id="tr-file"></span>
-          <button type="button" class="button" id="tr-change" hidden>Change file</button>
+          <button type="button" class="button" id="tr-change" hidden>Change recording</button>
           <span class="spacer"></span>
           <button type="button" class="button primary" id="tr-engrave" hidden>Show chord chart</button>
         </header>
@@ -38,7 +38,16 @@
           </div>
           <div class="actions">
             <button type="button" class="button primary" id="tr-choose">Choose MP3 file</button>
+            <button type="button" class="button" id="tr-keep" hidden>Keep the open recording</button>
           </div>
+          <form class="link-form" id="tr-link-form">
+            <label for="tr-link">Or paste a YouTube link</label>
+            <div class="actions">
+              <input type="url" class="text" id="tr-link" placeholder="https://www.youtube.com/watch?v=…" spellcheck="false" autocomplete="off">
+              <button type="submit" class="button" id="tr-fetch">Fetch from YouTube</button>
+            </div>
+            <p class="small-print">Uses yt-dlp and ffmpeg on this computer (brew install yt-dlp ffmpeg); videos up to 20 minutes. For your own practice only: YouTube's terms don't allow downloading.</p>
+          </form>
         </section>
 
         <section class="panel" id="tr-working" aria-label="Transcribing" aria-live="polite" hidden>

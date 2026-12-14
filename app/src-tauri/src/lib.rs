@@ -12,6 +12,9 @@
 //! chord to a bar, for the chosen instrument; it follows the recording as it plays and saves
 //! the chart as MusicXML, text or PDF. Its work is in [`chart`].
 //!
+//! Transcribe can also fetch the recording from a YouTube link, with the user's own yt-dlp;
+//! see [`youtube`].
+//!
 //! Every screen plays the same piano: keys rendered by [`piano`] from a SoundFont of a real
 //! piano and played by the web view.
 //!
@@ -24,6 +27,7 @@ pub mod commands;
 pub mod piano;
 pub mod score;
 pub mod transcribe;
+pub mod youtube;
 
 /// The handler that answers every command the front end can call.
 ///
@@ -40,6 +44,7 @@ pub fn invoke_handler<R: tauri::Runtime>(
         commands::voice_progression,
         commands::suggest_chords,
         commands::choose_recording,
+        commands::fetch_youtube,
         commands::open_recording,
         commands::find_notes,
         commands::make_spectrogram,

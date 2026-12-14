@@ -50,6 +50,11 @@ export const theory = {
 export const transcribe = {
   /** Shows the file dialog. Answers with the chosen path, or null if it was cancelled. */
   chooseRecording: () => invoke('choose_recording'),
+  /**
+   * Fetches the sound of a YouTube video as an MP3 with yt-dlp, and answers with its path for
+   * openRecording. Rejected with what to do if yt-dlp is missing or the link is not a video.
+   */
+  fetchYoutube: (link) => invoke('fetch_youtube', { link }),
   /** Opens an MP3. Answers with its name, length and sample rate. */
   openRecording: (path) => invoke('open_recording', { path }),
   /** Finds the notes and the beat. */

@@ -49,7 +49,8 @@ fetched when it runs. The first build compiles Tauri and takes a few minutes.
 
 ### Transcribe
 
-1. Press **Choose MP3 file** and pick a recording of an alto saxophone playing alone. Muse
+1. Press **Choose MP3 file** and pick a recording of an alto saxophone playing alone, or
+   paste a YouTube link and press **Fetch from YouTube** (see below). Muse
    reads it, finds the notes and the beat, and draws the spectrogram: time runs left to
    right, pitch bottom to top against a piano keyboard, and loudness is the colour.
 2. Check what was found. Each note is an amber bar, and an unsure note is a dashed outline.
@@ -70,6 +71,18 @@ fetched when it runs. The first build compiles Tauri and takes a few minutes.
 Scroll to move along the recording, pinch or Ctrl-scroll to zoom, and drag to pan. With the
 picture focused, Space plays and pauses, the up and down arrows change the selected note's
 pitch, and Delete removes it.
+
+**From YouTube.** Fetching needs yt-dlp and ffmpeg on this computer:
+
+```bash
+brew install yt-dlp ffmpeg
+```
+
+No API key or sign-in is needed. The sound is saved as an MP3 in Muse's cache folder, so a
+video fetched before opens at once. Videos up to 20 minutes. If fetching starts failing,
+YouTube has usually changed something and `brew upgrade yt-dlp` fixes it. This is for your
+own practice: YouTube's terms don't allow downloading. **Change recording** goes back to these
+choices, with **Keep the open recording** to go back without changing it.
 
 ### Score
 

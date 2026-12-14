@@ -1,8 +1,8 @@
 //! The Tauri commands: what the front end can call with `invoke`.
 //!
 //! Each command hands straight over to a function in [`crate::chords`], [`crate::transcribe`],
-//! [`crate::chart`], [`crate::score`] or [`crate::piano`], which is where the work and its
-//! documentation are.
+//! [`crate::chart`], [`crate::score`], [`crate::piano`] or [`crate::youtube`], which is where
+//! the work and its documentation are.
 //! The only thing added here is that an error crosses to the front end as its message, a
 //! plain sentence the screen can show.
 //!
@@ -88,6 +88,33 @@ pub fn choose_recording<R: tauri::Runtime>(app: tauri::AppHandle<R>) -> Option<S
         .blocking_pick_file()
         .and_then(|file| file.into_path().ok())
         .map(|path| path.to_string_lossy().into_owned())
+}
+
+/// Fetches the sound of a YouTube video as an MP3 and answers with its path, for
+/// `open_recording`. See [`crate::youtube::fetch_audio`]. The MP3s are kept in the
+/// application's cache folder, so a video fetched before opens at once.
+#[tauri::command(async)]
+pub fn fetch_youtube<R: tauri::Runtime>(
+    app: tauri::AppHandle<R>,
+    link: String,
+) -> Result<String, String> {
+    // The application's own cache folder. Tauri's test runtime, which the development bridge
+    // uses, has no identifier, so a name is supplied rather than writing into the cache root.
+    let identifier = app.config().identifier.clone();
+    let name = if identifier.is_empty() {
+        "muse-app".to_string()
+    } else {
+        identifier
+    };
+    let folder = app
+        .path()
+        .cache_dir()
+        .unwrap_or_else(|_| std::env::temp_dir())
+        .join(name)
+        .join("YouTube");
+    crate::youtube::fetch_audio(&link, &folder)
+        .map(|path| path.to_string_lossy().into_owned())
+        .map_err(|error| error.to_string())
 }
 
 /// Opens an MP3 as the recording being transcribed. See [`Session::open`].
@@ -868,5 +895,21 @@ mod tests {
         }
         let error = invoke("open_recording", json!({ "path": "/no/such/file.mp3" })).unwrap_err();
         assert!(error.as_str().is_some_and(|text| !text.is_empty()));
+    }
+
+    #[test]
+    fn fetch_youtube_refuses_what_is_not_a_video_link() {
+        let error = invoke(
+            "fetch_youtube",
+            json!({ "link": "https://example.com/song" }),
+        )
+        .unwrap_err();
+        assert!(
+            error
+                .as_str()
+                .unwrap()
+                .contains("not a link to a YouTube video"),
+            "{error}"
+        );
     }
 }

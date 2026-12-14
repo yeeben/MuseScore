@@ -31,7 +31,7 @@ with its core written in Rust.
 | User interface | Tauri with a web view. Scores can also be exported as PDF. |
 | Transcription output | **One likely chord for each bar** (draft 8). Not the notes that were played. |
 | Score | A chord chart: the bars in rows with a chord symbol in each. Read-only; it is transposed and played, never edited. |
-| Audio source | MP3 files the user chooses. No recording in the app, no YouTube import. |
+| Audio source | MP3 files the user chooses, or the sound of a YouTube video fetched with the user's own yt-dlp (decided 2026-12-13: local use only). No recording in the app. |
 | Recordings | Any MP3 in which the harmony can be heard: a band, a piano, or one instrument outlining the chords (draft 8). The alto saxophone is still the reading instrument Muse opens in. |
 | Transposition | By choosing the reading instrument's key (concert pitch, E♭ alto saxophone, …). |
 | Corrections | Allowed in the spectrogram view only: bar lines and chords. |
@@ -120,7 +120,19 @@ the right place (section 7.4), keeping chords plain unless the sound clearly say
 ### Non-goals
 
 - Editing sheet music in any form.
-- Recording audio in the app, live microphone input, and importing from YouTube.
+- Recording audio in the app and live microphone input.
+
+**YouTube import (built 2026-12-13, for local use only).** Transcribe takes a YouTube link as
+well as an MP3. Muse runs yt-dlp, installed by the user (`brew install yt-dlp ffmpeg`), to
+fetch the video's sound as an MP3 into the application's cache folder, then opens it like a
+chosen file. No API key is needed: the YouTube Data API never gives the sound, and yt-dlp gets
+it the way the web player does. Muse bundles neither program, because yt-dlp must keep up with
+YouTube's changes and `brew upgrade` is how it does. The programs are looked for in Homebrew's
+folders as well as on `PATH`, since an application started from the Dock has a short `PATH`.
+Only links to a video on youtube.com or youtu.be are accepted, one video and never a playlist,
+up to 20 minutes and not live, and the link is passed after `--` so it cannot be read as an
+option. YouTube's terms do not allow downloading where YouTube offers no download button, so
+this stays a personal practice feature: it would need rethinking before Muse were shared.
 - MIDI keyboard input.
 - Writing out the notes, the melody or the rhythm of a recording (draft 8).
 - Isolating instruments.
