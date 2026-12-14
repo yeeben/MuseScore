@@ -17,6 +17,7 @@ application with its core written in Rust.
 | Part | State |
 |------|-------|
 | **Chords screen**: name the chord on the keyboard, build chords in a voicing, collect a progression, see what could come next | Built |
+| **Melody screen**: which notes go well with each chord of the progression, sorted into chord tones, tensions and notes to use with care, with the scale that fits and why, for your instrument, how to move into the next chord, and playing along with each chord's notes lit as it sounds | Built |
 | **Transcribe screen**: an MP3 as a spectrogram with the detected notes and the beat drawn on it, and both can be corrected | Built for alto saxophone |
 | **Score screen**: the chords of the open recording as a chart, one chord to a bar, for any of five instruments, following the recording as it plays, with loop and export | Built |
 | **`muse` command-line tool**: the chord tools and note detection without the app | Built |
@@ -135,6 +136,36 @@ recording takes a few seconds. It is the same reading `muse chords` prints.
   stretch. Change a chord while it loops and the new one is heard straight away.
 - See what could come next, after the selected chord or the last one, with the reason for
   each suggestion.
+- Press **Notes for a melody** to see which notes go well with each chord (see Melody below).
+
+### Melody
+
+Press **Notes for a melody** on the Chords screen, or choose **Melody** on the left. Each chord
+of the progression is a card showing its roman numeral and the scale that fits it. Choose one
+(or move along with the arrow keys) to see its notes:
+
+- the scale that fits the chord here, from its job in the key, and why: Dorian on a ii,
+  Mixolydian on a V, Phrygian dominant on a V going to a minor chord, and so on;
+- the keyboard lit by what each note is: chord tones in amber with the guide tones (the 3rd
+  and 7th) brighter and ringed, tensions in blue, other scale notes in grey, and notes to use
+  with care in red;
+- every note listed with the reason for it.
+
+Choose your instrument at the top: names and reasons are written in its key (an alto sax reads
+a concert Dm7 as Bm7), and its range is lit while the keys outside it are dimmed. The keys
+themselves sound at concert pitch, as everywhere in Muse; click one to hear it.
+
+Below the notes, for the chosen chord:
+
+- **Into the next chord**: where each guide tone goes (the 7th of Dm7 stays as the 3rd of G7,
+  its 3rd steps down to the 7th), and the notes that stay or move a half or whole step to a
+  note of the next chord, those reaching its 3rd or 7th first. The last chord leads back to the
+  first when the whole progression loops.
+- **Approach notes**: into each chord tone from the half step below or the scale note above.
+
+Press **Play** to hear the progression with the tempo, beats and loop set on the Chords screen:
+each chord's card is chosen as it sounds, so its notes light up for you to play along. Leaving
+the screen stops it.
 
 ## Working on the code
 
@@ -145,7 +176,8 @@ recording takes a few seconds. It is the same reading `muse chords` prints.
 - [mockups/](mockups/): interactive mockups of the three screens. See
   [mockups/README.md](mockups/README.md) for how to open them.
 - [crates/muse-theory](crates/muse-theory/): chord identification, voicings, transposition for
-  transposing instruments and jazz chord suggestions, with no dependencies.
+  transposing instruments, jazz chord suggestions, and the notes that go with each chord for
+  a melodic line, with no dependencies.
 - [crates/muse-audio](crates/muse-audio/): reads an MP3 into samples.
 - [crates/muse-transcribe](crates/muse-transcribe/): finds the bars of a recording and the
   likely chord of each. For one instrument it also follows the pitch, turns it into notes,

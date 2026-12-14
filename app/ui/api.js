@@ -98,6 +98,19 @@ export const chart = {
 };
 
 /*
+ * The Melody screen: the notes that go well with each chord of a progression, written for an
+ * instrument.
+ */
+export const melody = {
+  /**
+   * For a progression in a key (concert pitch) and an instrument id such as 'alto': each
+   * chord's scale and why, and its twelve notes sorted, with the keys to light. When `loops`
+   * is true the last chord leads back to the first.
+   */
+  choices: (key, chords, loops, instrument) => invoke('melody_choices', { key, chords, loops, instrument }),
+};
+
+/*
  * The piano every screen plays. Rust renders one key at a time from a SoundFont of a real
  * piano; sound.js decodes each key once and keeps it.
  */

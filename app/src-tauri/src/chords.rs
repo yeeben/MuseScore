@@ -409,14 +409,19 @@ pub fn keyboard(range: &str) -> Result<Vec<PianoKey>, ChordsError> {
         "full" => FULL_RANGE,
         other => return Err(ChordsError::UnknownRange(other.to_string())),
     };
-    Ok((low..=high)
+    Ok(keyboard_between(low, high))
+}
+
+/// The keys from MIDI note `low` to `high`, both included.
+pub(crate) fn keyboard_between(low: u8, high: u8) -> Vec<PianoKey> {
+    (low..=high)
         .filter_map(|midi| Pitch::new(i32::from(midi)))
         .map(|pitch| PianoKey {
             midi: pitch.midi(),
             name: pitch.to_string(),
             black: pitch.pitch_class().flat_name().accidental != Accidental::Natural,
         })
-        .collect())
+        .collect()
 }
 
 /// What the Chords screen offers to choose from, for a key and the chord being built.

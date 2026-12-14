@@ -524,6 +524,71 @@ ranges stands in for "zoom to the range in use": a keyboard that resizes as keys
 would move the keys under the pointer. Left-hand keys are blue and right-hand keys amber; keys
 chosen by clicking are amber.
 
+### 5.8 Notes for a melodic line
+
+**Decided (2026-12-13).** Given the chords, Muse suggests which notes go well with each one,
+with the theory behind each suggestion. It suggests notes only, never a rhythm or a written
+line: the player chooses when and how to play them. The suggestions draw on four kinds of
+theory: the scale for each chord from its job in the key, guide tones (3rds and 7ths) and where
+each goes in the next chord, approach notes, and the notes that lead into the next chord. They
+appear on a new Melody screen working on the Chords screen's progression, with notes named in
+the chosen instrument's written key and its range shaded.
+
+The work is in three steps: the theory in `muse-theory` (step 1); the note map on the Melody
+screen, where a chord's notes light the keyboard by kind (step 2); and the remaining choices
+on screen, with the chords played and each chord's notes lit as it sounds (step 3).
+
+**As built (2026-12-13, step 1).** `muse_theory::melody` answers, for a chord in a key and the
+chord after it:
+
+- **The scale and why.** Qualities with altered tensions name their own scale (altered,
+  half-whole diminished, Phrygian dominant, Lydian dominant, whole tone, Lydian for maj7♯11,
+  melodic minor for mMaj7, whole-half diminished for dim7). A plain dominant takes its scale
+  from where it goes: Mixolydian down a fifth to a major chord, Phrygian dominant to a minor
+  one, Lydian dominant sliding down a half step as a tritone substitute; without a resolution
+  the key decides (the V is Mixolydian, a secondary dominant of a minor chord is Phrygian
+  dominant). A minor 7th before the dominant a fourth above it is Dorian, as the ii of a ii–V.
+  Every other chord takes, among the scales that go with its quality, the one that holds all
+  its required tones and keeps the most of the key. That one rule gives Ionian on I, Dorian on
+  ii, Phrygian on iii, Lydian on IV, Aeolian on vi and Locrian on vii, and Lydian on a borrowed
+  ♭VImaj7.
+- **All twelve notes, sorted** into chord tones (guide tones marked: the 3rd and 7th, the 6th
+  of a sixth chord, the 4th of a suspended one), tensions (the scale's 9, 11 and 13), other
+  scale notes, notes to avoid and notes outside the scale. A note to avoid is a scale note a
+  half step above a chord tone, except the ♭9 and ♭13 a dominant is made to carry, and the
+  major 3rd over a suspended chord. Each note carries a one-sentence reason.
+- **Approach notes** into each chord tone: the half step below and the scale note above.
+- **Leads** into the next chord: notes of the scale that are the same as, or a half or whole
+  step from, a note of the next chord, its guide tones first.
+- **Guide-tone moves**: each guide tone and the nearest guide tone of the next chord, a tie
+  going down.
+
+`progression_choices` does every chord at once, the last leading round to the first when the
+progression loops. The tests check the textbook cases (a ii–V–I, the diatonic chords, secondary
+and substitute dominants, the blues I7 and IV7, altered chords, the notes to avoid in each mode)
+and that every quality in every key gets a scale holding its tones.
+
+**As built (2026-12-13, step 2).** The Melody screen shows the Chords screen's progression as a
+row of cards (numeral and scale on each) and, for the chosen card, the scale and its reason,
+the keyboard lit by role and every note listed with its reason. The `melody_choices` command
+writes the chords and the key for the chosen instrument before asking `muse_theory::melody`,
+so every name and reason is in the player's written pitch; it then places each chord's notes
+on the sounding keys within the instrument's range (written B♭3 to F♯6 for the saxophones,
+F♯3 to D6 for the B♭ instruments, C3 to C6 at concert pitch). The keyboard stays at sounding
+pitch, as section 5.7 requires, with written names on its keys; keys outside the range are
+dimmed. Notes outside the scale are not lit but are listed. The progression's last chord leads
+back to the first when the whole progression loops. The approaches, leads and guide-tone moves
+are already in the command's answer, for step 3.
+
+**As built (2026-12-13, step 3).** Below the notes, the screen lists, for the chosen chord,
+the guide-tone moves and the leads into the next chord (headed with its name) and the approach
+notes into each chord tone; the last chord shows its moves only when the whole progression
+loops. Play uses the Chords screen's player (`playAlong` in `chords.js`) rather than a second
+one, so the tempo, beats a chord, click and loop are the ones set there and the root-position
+piano chords sound the same; the player tells the Melody screen each chord as it starts and the
+screen selects that card. There is still no melody played and no rhythm suggested. The half
+step below a chord tone keeps a white key's own name (F under F♯, not E♯).
+
 ---
 
 ## 6. Recordings and the spectrogram view

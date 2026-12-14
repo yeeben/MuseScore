@@ -1,8 +1,8 @@
 //! The Tauri commands: what the front end can call with `invoke`.
 //!
 //! Each command hands straight over to a function in [`crate::chords`], [`crate::transcribe`],
-//! [`crate::chart`], [`crate::score`], [`crate::piano`] or [`crate::youtube`], which is where
-//! the work and its documentation are.
+//! [`crate::chart`], [`crate::score`], [`crate::melody`], [`crate::piano`] or
+//! [`crate::youtube`], which is where the work and its documentation are.
 //! The only thing added here is that an error crosses to the front end as its message, a
 //! plain sentence the screen can show.
 //!
@@ -14,6 +14,7 @@ use crate::chords::{
     self, BuiltChord, ChordOptions, ChordRef, Identified, NamedChord, PianoKey, ProgressionChord,
     Suggested,
 };
+use crate::melody::{self, MelodyView};
 use crate::piano::{self, PianoState};
 use crate::score::{self, LeadSheet};
 use crate::transcribe::{
@@ -328,6 +329,18 @@ pub fn export_chart(
         .map_err(|error| error.to_string())
 }
 
+/// The notes that go well with each chord of a progression, written for an instrument. See
+/// [`melody::melody_choices`].
+#[tauri::command]
+pub fn melody_choices(
+    key: String,
+    chords: Vec<ChordRef>,
+    loops: bool,
+    instrument: String,
+) -> Result<MelodyView, String> {
+    melody::melody_choices(&key, &chords, loops, &instrument).map_err(|error| error.to_string())
+}
+
 /// The sound of one piano key, `midi`, struck at `velocity` (1 to 127), as a WAV file. See
 /// [`piano::Piano::note`]. The SoundFont is loaded the first time, from the application's
 /// resources or, while working on the code, from beside its sources.
@@ -463,6 +476,23 @@ mod tests {
             .invoke("piano_note", json!({ "midi": 12, "velocity": 96 }))
             .unwrap_err();
         assert!(refused.as_str().unwrap().contains("not a key"), "{refused}");
+    }
+
+    #[test]
+    fn melody_choices_answers_with_each_chords_notes() {
+        let view = invoke(
+            "melody_choices",
+            json!({
+                "key": "C major",
+                "chords": [{ "root": 2, "quality": "m7" }, { "root": 7, "quality": "7" }],
+                "loops": true,
+                "instrument": "concert",
+            }),
+        )
+        .unwrap();
+        assert_eq!(view["chords"][0]["scale"], json!("D Dorian"));
+        assert_eq!(view["chords"][1]["notes"].as_array().unwrap().len(), 12);
+        assert_eq!(view["chords"][1]["notes"][5]["role"], json!("avoid"));
     }
 
     #[test]

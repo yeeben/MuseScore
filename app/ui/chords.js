@@ -66,6 +66,8 @@ let nextId = 1;
 let drag = null;
 /** Set when a drag ends, so the click that follows it does not also select. */
 let justDragged = false;
+/** Told the id of each chord as it starts to sound, and null when the playing stops. */
+let onSounding = null;
 
 const element = (id) => document.getElementById(id);
 const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
@@ -192,6 +194,28 @@ export function openProgression({ chords, key, tempo, beatsPerBar, note }) {
 }
 
 /** Stops the progression. Called when another screen is shown. */
+/**
+ * The progression as the Melody screen reads it: the key, each chord with its id and label,
+ * and whether it loops round from the last chord to the first.
+ */
+export function currentProgression() {
+  const chords = state.progression.map(({ id, chord, label }) => ({ id, chord, label }));
+  const loops = state.loop && state.loopFrom <= 1 && state.loopTo >= chords.length;
+  const { tempo, beatsPerBar, loop, loopFrom, loopTo } = state;
+  return { key: state.key, chords, loops, tempo, beatsPerBar, loop, loopFrom, loopTo };
+}
+
+/**
+ * Plays the progression as the Play button does, with its tempo and loop, for another screen
+ * to follow: `listener` is told the id of each chord as it starts to sound, and null when
+ * the playing stops.
+ */
+export function playAlong(listener) {
+  if (playing) stopProgression();
+  onSounding = listener;
+  play();
+}
+
 export function stopChords() {
   stopProgression();
 }
@@ -350,6 +374,11 @@ function stopProgression() {
   clearInterval(playing.timer);
   for (const slot of playing.slots) if (slot.handle) slot.handle.stop();
   playing = null;
+  if (onSounding) {
+    const listener = onSounding;
+    onSounding = null;
+    listener(null);
+  }
   if (view) draw();
 }
 
@@ -454,6 +483,7 @@ function follow() {
   if (id !== playing.shownId) {
     playing.shownId = id;
     showSounding();
+    if (onSounding && id != null) onSounding(id);
   }
   requestAnimationFrame(follow);
 }

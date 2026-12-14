@@ -14,6 +14,7 @@
         <button type="button" class="nav-item" data-view="transcribe">Transcribe</button>
         <button type="button" class="nav-item" data-view="score">Score</button>
         <button type="button" class="nav-item" data-view="chords">Chords</button>
+        <button type="button" class="nav-item" data-view="melody">Melody</button>
       </nav>
 
       <main class="view" id="view-transcribe" hidden>
@@ -308,6 +309,7 @@
                   <button type="button" class="button primary" id="play-progression">Play</button>
                   <button type="button" class="button" id="remove-chord">Remove last</button>
                   <button type="button" class="button" id="clear-progression">Clear</button>
+                  <button type="button" class="button" id="to-melody">Notes for a melody</button>
                 </div>
                 <div class="pill-row">
                   <span class="stepper">
@@ -342,6 +344,82 @@
               <p class="muted small-print">Jazz rules: ii–V–I, secondary dominants, tritone substitutes and borrowed chords.</p>
             </section>
           </aside>
+        </div>
+      </main>
+
+      <main class="view" id="view-melody" hidden>
+        <header class="view-header">
+          <h1>Melody</h1>
+          <span class="muted" id="ml-key"></span>
+          <span class="spacer"></span>
+          <div class="pill-row" role="group" aria-label="Instrument" id="ml-instruments"></div>
+        </header>
+        <p class="error" id="ml-error" role="alert" hidden></p>
+
+        <section class="panel choose" id="ml-empty" aria-label="No progression yet" hidden>
+          <div>
+            <h2 class="large">No chords yet</h2>
+            <p class="muted">This screen shows which notes go well with each chord of the progression on the Chords screen. Build one there, or send a chart to it from the Score screen.</p>
+          </div>
+          <div class="actions">
+            <button type="button" class="button primary" id="ml-to-chords">Go to Chords</button>
+          </div>
+        </section>
+
+        <div class="melody-review" id="ml-review" hidden>
+          <section class="panel" aria-label="Chords of the progression">
+            <div class="melody-bars" id="ml-bars" role="group" aria-label="Chords"></div>
+            <div class="actions melody-play">
+              <button type="button" class="button primary" id="ml-play">Play</button>
+              <span class="muted small-print" id="ml-play-note"></span>
+            </div>
+            <p class="muted small-print">Choose a chord to see its notes, or press Play: each chord's notes light up as it sounds, for playing along. The arrow keys move along.</p>
+          </section>
+
+          <section class="panel" aria-label="Notes for the chord">
+            <div class="reading">
+              <div class="chord-name" id="ml-chord" aria-live="polite">—</div>
+              <div class="numeral" id="ml-numeral"></div>
+              <div class="muted reading-note" id="ml-sounding"></div>
+            </div>
+            <p class="scale-line"><strong id="ml-scale"></strong> <span class="muted" id="ml-scale-notes"></span></p>
+            <p class="muted" id="ml-scale-reason"></p>
+            <div class="keyboard-scroll">
+              <div class="keyboard" id="ml-keyboard"></div>
+            </div>
+            <div class="legend" aria-hidden="true">
+              <span class="role-chord"><span class="swatch"></span>Chord tone</span>
+              <span class="role-chord guide"><span class="swatch"></span>Guide tone (3rd, 7th)</span>
+              <span class="role-tension"><span class="swatch"></span>Tension</span>
+              <span class="role-scale"><span class="swatch"></span>Scale note</span>
+              <span class="role-avoid"><span class="swatch"></span>Use with care</span>
+            </div>
+            <p class="muted small-print" id="ml-range"></p>
+            <div class="note-groups" id="ml-groups"></div>
+            <p class="muted small-print" id="ml-outside"></p>
+          </section>
+
+          <section class="panel" aria-label="Moving to the next chord">
+            <div class="move-columns">
+              <div>
+                <h3 id="ml-next-title">Into the next chord</h3>
+                <p class="muted small-print" id="ml-no-next" hidden></p>
+                <div id="ml-next">
+                  <h4>Guide tones</h4>
+                  <p class="muted small-print">Each 3rd and 7th, and the nearest 3rd or 7th of the next chord: the backbone of a line through the changes.</p>
+                  <ul class="moves" id="ml-guides"></ul>
+                  <h4>Notes that lead in</h4>
+                  <p class="muted small-print">Notes of this chord that stay, or move a half or whole step, to a note of the next one. Those reaching its 3rd or 7th come first.</p>
+                  <ul class="moves" id="ml-leads"></ul>
+                </div>
+              </div>
+              <div>
+                <h3>Approach notes</h3>
+                <p class="muted small-print">Into each chord tone from the half step below or the scale note above. Play the note above, then the one below, to enclose it.</p>
+                <ul class="moves" id="ml-approaches"></ul>
+              </div>
+            </div>
+          </section>
         </div>
       </main>
     </div>

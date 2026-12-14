@@ -2,20 +2,29 @@
  * The application shell: the navigation on the left and whichever view it selects.
  *
  * Transcribe opens a recording and finds its notes, Score shows its chords as a chart, a bar
- * at a time, and Chords is the keyboard and chord tools.
+ * at a time, Chords is the keyboard and chord tools, and Melody shows which notes go well with
+ * each chord of the Chords screen's progression.
  */
-import { openChord, openProgression, startChords, stopChords } from './chords.js';
+import { currentProgression, openChord, openProgression, startChords, stopChords } from './chords.js';
+import { showMelody, startMelody, stopMelody } from './melody.js';
 import { showScore, startScore, stopScore } from './score.js';
 import * as sound from './sound.js';
 import { recordingSound, startTranscribe, stop as stopTranscribe } from './transcribe.js';
 
 const START_VIEW = 'chords';
 
+/** The screen shown now. */
+let current = null;
+
 function show(view) {
   // Nothing keeps playing on a screen that is no longer shown.
-  if (view !== 'transcribe') stopTranscribe();
-  if (view !== 'score') stopScore();
-  if (view !== 'chords') stopChords();
+  if (current !== view) {
+    if (current === 'transcribe') stopTranscribe();
+    if (current === 'score') stopScore();
+    if (current === 'chords') stopChords();
+    if (current === 'melody') stopMelody();
+  }
+  current = view;
   for (const item of document.querySelectorAll('.nav-item')) {
     if (item.dataset.view === view) item.setAttribute('aria-current', 'page');
     else item.removeAttribute('aria-current');
@@ -25,6 +34,8 @@ function show(view) {
   }
   // The chart is of whichever recording is open now.
   if (view === 'score') showScore();
+  // The notes are for the progression as it is now.
+  if (view === 'melody') showMelody(currentProgression());
 }
 
 for (const item of document.querySelectorAll('.nav-item')) {
@@ -49,4 +60,6 @@ startScore({
   recordingSound,
 });
 startChords();
+startMelody({ toChords: () => show('chords') });
+document.getElementById('to-melody').addEventListener('click', () => show('melody'));
 show(START_VIEW);

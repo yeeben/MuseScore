@@ -12,6 +12,9 @@
 //! chord to a bar, for the chosen instrument; it follows the recording as it plays and saves
 //! the chart as MusicXML, text or PDF. Its work is in [`chart`].
 //!
+//! Melody shows which notes go well with each chord of the Chords screen's progression, for
+//! the chosen instrument; its work is in [`melody`].
+//!
 //! Transcribe can also fetch the recording from a YouTube link, with the user's own yt-dlp;
 //! see [`youtube`].
 //!
@@ -24,6 +27,7 @@
 pub mod chart;
 pub mod chords;
 pub mod commands;
+pub mod melody;
 pub mod piano;
 pub mod score;
 pub mod transcribe;
@@ -43,6 +47,7 @@ pub fn invoke_handler<R: tauri::Runtime>(
         commands::roman_numerals,
         commands::voice_progression,
         commands::suggest_chords,
+        commands::melody_choices,
         commands::choose_recording,
         commands::fetch_youtube,
         commands::open_recording,
