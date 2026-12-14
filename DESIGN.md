@@ -419,9 +419,17 @@ have (a shell of a triad) is greyed out. Three progressions can be started from:
 turnaround and a twelve-bar jazz blues. The key selector offers the twelve major keys; minor
 keys work in the commands but have no button yet.
 
-Chords are played by a synthesised piano in the web view, carried over from the mockups. This
-is a stand-in and the one place the web view does more than draw: playback moves to
-`muse-audio` and a sampled piano in phase 3.
+**The piano (built 2026-12-13).** Every screen plays a sampled piano: FreePats' "Upright
+Piano KW", a SoundFont of a Kawai upright (CC0, 55 MB, two velocity layers split at 80), kept in
+`app/src-tauri/sounds` and bundled as a resource. Rust renders one key at a time with the
+`rustysynth` crate (MIT, no dependencies): the key held for five seconds and let go, as a WAV
+file (`piano_note`). The web view decodes each key once, keeps it, and plays
+it, cutting it short with a damper when the note is shorter; a velocity picks the soft or the
+hard recording and scales its loudness. Each screen fetches the keys it will need as soon as it
+knows them (the progression, the chart's chords, the transcribed notes), so playing does not
+wait. The web view still owns the clock, so this is half of phase 3: the sound is a sampled
+piano, but `muse-audio` does not play it yet. The synthesised piano from the mockups stays as a
+fallback for when the SoundFont cannot be had.
 
 ### 5.6 Chord suggestion engine
 

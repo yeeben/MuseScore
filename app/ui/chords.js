@@ -133,6 +133,9 @@ async function refresh() {
       steps: new Map(progression.map((chord, index) => [chord.id, steps[index]])),
       suggestions,
     };
+    // The piano's keys for every chord here, fetched now so that the first time round plays
+    // on time.
+    sound.prepare([...state.pressed, ...steps.flatMap(keysOf)], 0.7);
     showError('');
     draw();
     syncPlayback();
@@ -355,7 +358,7 @@ function strikeSlot(slot, from) {
   const step = view && view.steps.get(slot.id);
   const keys = keysOf(step);
   slot.keys = keys.join(' ');
-  slot.handle = keys.length ? sound.chord(keys, from, Math.max(0.15, (slot.end - from) * 0.95), 0.65) : null;
+  slot.handle = keys.length ? sound.chord(keys, from, Math.max(0.15, (slot.end - from) * 0.95), 0.7) : null;
 }
 
 function schedule() {

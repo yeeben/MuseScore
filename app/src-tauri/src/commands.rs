@@ -1,7 +1,8 @@
 //! The Tauri commands: what the front end can call with `invoke`.
 //!
 //! Each command hands straight over to a function in [`crate::chords`], [`crate::transcribe`],
-//! [`crate::chart`] or [`crate::score`], which is where the work and its documentation are.
+//! [`crate::chart`], [`crate::score`] or [`crate::piano`], which is where the work and its
+//! documentation are.
 //! The only thing added here is that an error crosses to the front end as its message, a
 //! plain sentence the screen can show.
 //!
@@ -13,12 +14,13 @@ use crate::chords::{
     self, BuiltChord, ChordOptions, ChordRef, Identified, NamedChord, PianoKey, ProgressionChord,
     Suggested,
 };
+use crate::piano::{self, PianoState};
 use crate::score::{self, LeadSheet};
 use crate::transcribe::{
     GridChange, NoteChange, RecordingInfo, Session, SpectrogramInfo, TranscriptionView, Workspace,
 };
 use tauri::ipc::Response;
-use tauri::State;
+use tauri::{Manager, State};
 use tauri_plugin_dialog::DialogExt;
 
 /// The keys of the on-screen keyboard for a range, `middle` or `full`. See
@@ -299,6 +301,28 @@ pub fn export_chart(
         .map_err(|error| error.to_string())
 }
 
+/// The sound of one piano key, `midi`, struck at `velocity` (1 to 127), as a WAV file. See
+/// [`piano::Piano::note`]. The SoundFont is loaded the first time, from the application's
+/// resources or, while working on the code, from beside its sources.
+#[tauri::command(async)]
+pub fn piano_note<R: tauri::Runtime>(
+    app: tauri::AppHandle<R>,
+    piano: State<'_, PianoState>,
+    midi: u8,
+    velocity: u8,
+) -> Result<Response, String> {
+    let mut places = Vec::new();
+    if let Ok(resources) = app.path().resource_dir() {
+        places.push(resources.join("sounds"));
+    }
+    places.push(piano::source_folder());
+    piano
+        .piano(&places)
+        .and_then(|piano| piano.note(midi, velocity))
+        .map(Response::new)
+        .map_err(|error| error.to_string())
+}
+
 /// Opens the system's print dialog for the window, which is also how the chart is saved as
 /// a PDF. The screen's print styles leave only the page of the chart.
 #[tauri::command]
@@ -385,7 +409,12 @@ mod tests {
 
         /// Calls a command that answers with raw bytes.
         fn bytes(&self, command: &str) -> Vec<u8> {
-            match self.call(command, json!({})).expect("the command to work") {
+            self.bytes_with(command, json!({}))
+        }
+
+        /// Calls a command with arguments that answers with raw bytes.
+        fn bytes_with(&self, command: &str, arguments: Value) -> Vec<u8> {
+            match self.call(command, arguments).expect("the command to work") {
                 InvokeResponseBody::Raw(bytes) => bytes,
                 InvokeResponseBody::Json(text) => panic!("expected bytes, got {text}"),
             }
@@ -395,6 +424,18 @@ mod tests {
     /// Calls a command on a fresh application and returns what the front end would receive.
     fn invoke(command: &str, arguments: Value) -> Result<Value, Value> {
         TestApp::start().invoke(command, arguments)
+    }
+
+    #[test]
+    fn piano_note_answers_with_a_wav_and_refuses_a_note_off_the_keys() {
+        let app = TestApp::start();
+        let wav = app.bytes_with("piano_note", json!({ "midi": 60, "velocity": 96 }));
+        assert_eq!(&wav[..4], b"RIFF");
+        assert!(wav.len() > 44_100 * 4, "seconds of sound");
+        let refused = app
+            .invoke("piano_note", json!({ "midi": 12, "velocity": 96 }))
+            .unwrap_err();
+        assert!(refused.as_str().unwrap().contains("not a key"), "{refused}");
     }
 
     #[test]

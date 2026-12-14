@@ -91,3 +91,12 @@ export const chart = {
   /** Opens the system's print dialog, which also saves a PDF. */
   print: () => invoke('print_score'),
 };
+
+/*
+ * The piano every screen plays. Rust renders one key at a time from a SoundFont of a real
+ * piano; sound.js decodes each key once and keeps it.
+ */
+export const piano = {
+  /** The sound of one key struck at a MIDI velocity (1 to 127), as the bytes of a WAV file. */
+  note: (midi, velocity) => invoke('piano_note', { midi, velocity }),
+};

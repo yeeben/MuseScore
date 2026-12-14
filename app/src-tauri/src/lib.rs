@@ -12,12 +12,16 @@
 //! chord to a bar, for the chosen instrument; it follows the recording as it plays and saves
 //! the chart as MusicXML, text or PDF. Its work is in [`chart`].
 //!
+//! Every screen plays the same piano: keys rendered by [`piano`] from a SoundFont of a real
+//! piano and played by the web view.
+//!
 //! [`score`] engraves the corrected notes as a lead sheet. No screen shows it any more: the
 //! Score screen became the chord chart. Its commands are still answered.
 
 pub mod chart;
 pub mod chords;
 pub mod commands;
+pub mod piano;
 pub mod score;
 pub mod transcribe;
 
@@ -51,6 +55,7 @@ pub fn invoke_handler<R: tauri::Runtime>(
         commands::choose_export_path,
         commands::export_score,
         commands::print_score,
+        commands::piano_note,
     ]
 }
 
@@ -59,6 +64,7 @@ pub fn invoke_handler<R: tauri::Runtime>(
 pub fn prepare<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> {
     builder
         .manage(transcribe::Workspace::default())
+        .manage(piano::PianoState::default())
         .invoke_handler(invoke_handler())
 }
 

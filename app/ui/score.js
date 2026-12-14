@@ -161,6 +161,11 @@ async function refresh(ask) {
   const before = state.chart;
   const another = !before || before.recording !== chart.recording || before.seconds !== chart.seconds;
   state.chart = chart;
+  // The piano's keys for every chord, fetched now: softly for playing along, harder for a
+  // chord clicked on its own.
+  const chartKeys = chart.chords.flatMap((chord) => chord.keys.map((key) => key.midi));
+  sound.prepare(chartKeys, 0.6);
+  sound.prepare(chartKeys, 0.7);
   state.shown = null;
   state.heard = null;
   if (another) {

@@ -24,7 +24,8 @@ application with its core written in Rust.
 | Piano transcription | Not built |
 | Correcting a chord by hand, and chords on the Transcribe screen, which still shows notes | Not built |
 | Saving a project: corrections last until another recording is opened or the app is closed | Not built |
-| Sound from Rust: the app's piano, click and playback come from the web view for now | Not built |
+| **The piano**: every screen plays a real piano, recorded from a Kawai upright and rendered by Rust from a SoundFont | Built |
+| Sound from Rust: the web view still schedules and plays every sound, the click and the recording too | Not built |
 
 Two things to know before relying on it:
 
@@ -146,6 +147,10 @@ recording takes a few seconds. It is the same reading `muse chords` prints.
   window everything it shows, straight from the crates above.
 - [app/ui](app/ui/): what the window draws. Plain HTML, CSS and JavaScript with no framework,
   no build step and no music logic of its own.
+- [app/src-tauri/sounds](app/src-tauri/sounds/): the piano. A SoundFont of a Kawai upright
+  piano, FreePats' "Upright Piano KW" (2022-02-21, 55 MB, CC0 public domain), with its readme
+  and licence. The app renders keys from it with the `rustysynth` crate and bundles it as a
+  resource; if it is missing the screens fall back to a synthesised piano.
 - [app/ui/vendor](app/ui/vendor/README.md): Verovio, the engraver that drew the lead sheet the
   Score screen used to show. Nothing loads it now that the screen is a chord chart; it is a
   copy of the published file (7.4 MB, LGPL-3.0).

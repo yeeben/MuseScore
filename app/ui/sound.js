@@ -1,13 +1,20 @@
 /*
- * A piano sound for the Chords screen, made in the web view with the Web Audio API.
+ * The sound of every screen, played in the web view with the Web Audio API.
  *
- * This is the piano from mockups/sound.js, kept for now so that chords can be heard. Nothing
- * here is a recording: a note is built from individually decaying, slightly out-of-tune
- * partials plus a hammer thump. It is a stand-in. The design gives playback to the Rust side
- * (muse-audio, with a sampled piano), and this file goes when that arrives.
+ * The piano is a real one: Rust renders each key from a SoundFont of a Kawai upright (see
+ * app/src-tauri/src/piano.rs), and this file decodes each key the first time it is wanted,
+ * keeps it, and plays it as often as it is asked to, cutting it short with a damper when the
+ * note is shorter than the rendered key. The web view does the playing because it owns the
+ * clock every screen keeps time by.
+ *
+ * A key heard for the first time has to come from Rust first. prepare() fetches keys ahead,
+ * so that playing never waits; a key asked for before it has arrived is played as soon as it
+ * does, a moment late. If the piano cannot be had at all (outside the app, or the SoundFont is
+ * missing), a piano made from decaying partials stands in for it.
  *
  *   wake()                          start the audio engine; call from a click or key press
  *   now()                           current audio time in seconds
+ *   prepare([midi…], velocity)      fetch these keys now, so that they are ready to play
  *   note(midi, when, seconds, velocity)
  *   chord([midi…], when, seconds, velocity)
  *                                   answers { stop() }, which silences that chord alone
@@ -17,8 +24,10 @@
  *   playRecording(recording, offset, onEnd)
  *                                   play it from a place; answers { startedAt, stop() }
  *
- * `when` is an audio time from now().
+ * `when` is an audio time from now(). A velocity is from 0 to 1.
  */
+
+import { piano as pianoKeys } from './api.js';
 
 const hz = (midi) => 440 * Math.pow(2, (midi - 69) / 12);
 const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
@@ -80,6 +89,77 @@ function Engine(ac) {
     return source;
   }
 
+  /*
+   * The keys of the real piano, decoded, by `${midi}:${level}`; while a key is on its way the
+   * entry is the promise of it. The SoundFont has a soft and a hard recording of each key,
+   * split at MIDI velocity 80, so each key is rendered at most twice, once for each; a
+   * velocity between is the nearer one made louder or quieter.
+   */
+  const keys = new Map();
+  let keysFailed = false;
+  const levelOf = (velocity) => (velocity * 127 <= 80 ? 72 : 104);
+  const loudnessOf = (velocity) => clamp((velocity * 127) / levelOf(velocity), 0.5, 1.5);
+  // The rendered keys are quieter than the stand-in; this brings them to the same loudness.
+  const KEY_GAIN = 2.2;
+
+  function fetchKey(midi, level) {
+    const name = `${midi}:${level}`;
+    const known = keys.get(name);
+    if (known) return known instanceof Promise ? known : Promise.resolve(known);
+    const coming = pianoKeys
+      .note(midi, level)
+      .then((bytes) => ac.decodeAudioData(bytes))
+      .then((buffer) => {
+        keys.set(name, buffer);
+        return buffer;
+      })
+      .catch((error) => {
+        keys.delete(name);
+        keysFailed = true;
+        console.warn('The piano could not be loaded, so a stand-in plays instead:', error);
+        throw error;
+      });
+    keys.set(name, coming);
+    return coming;
+  }
+
+  function playKey(buffer, when, seconds, gain, into) {
+    const start = Math.max(when, ac.currentTime);
+    const release = when + seconds;
+    if (release - start < 0.03) return;
+    const source = ac.createBufferSource();
+    source.buffer = buffer;
+    const out = ac.createGain();
+    // The damper falls when the key is released.
+    out.gain.setValueAtTime(gain * KEY_GAIN, start);
+    out.gain.setValueAtTime(gain * KEY_GAIN, release);
+    out.gain.setTargetAtTime(0, release, 0.08);
+    source.connect(out);
+    out.connect(into || voiceBus());
+    source.start(start);
+    source.stop(release + 0.6);
+    source.onended = () => out.disconnect();
+  }
+
+  /* A real piano key, or the stand-in if there is no real piano. */
+  function key(midi, when, seconds, velocity, gain, into) {
+    if (keysFailed || midi < 21 || midi > 108) {
+      piano(midi, when, seconds, velocity * gain, into);
+      return;
+    }
+    const level = levelOf(velocity);
+    const loudness = gain * loudnessOf(velocity);
+    const known = keys.get(`${midi}:${level}`);
+    if (known && !(known instanceof Promise)) {
+      playKey(known, when, seconds, loudness, into);
+      return;
+    }
+    fetchKey(midi, level).then(
+      (buffer) => playKey(buffer, when, seconds, loudness, into),
+      () => piano(midi, Math.max(when, ac.currentTime), seconds - Math.max(0, ac.currentTime - when), velocity * gain, into),
+    );
+  }
+
   function piano(midi, when, seconds, velocity, into) {
     const f = hz(midi);
     const out = ac.createGain();
@@ -135,11 +215,18 @@ function Engine(ac) {
   }
 
   return {
-    note(midi, when, seconds, velocity, into) {
+    note(midi, when, seconds, velocity, into, gain) {
       const start = Math.max(when, ac.currentTime);
       const length = Math.max(0.06, seconds);
       const force = clamp(velocity == null ? 0.8 : velocity, 0.1, 1);
-      piano(midi, start, length, force, into);
+      key(midi, start, length, force, gain == null ? 1 : gain, into);
+    },
+    prepare(midis, velocity) {
+      if (keysFailed) return;
+      const level = levelOf(clamp(velocity == null ? 0.7 : velocity, 0.1, 1));
+      for (const midi of new Set(midis)) {
+        if (midi >= 21 && midi <= 108) fetchKey(midi, level).catch(() => {});
+      }
     },
     /* A level of its own for some notes, so that they can be silenced together. */
     group() {
@@ -190,6 +277,15 @@ export function now() {
   return live() ? context.currentTime : performance.now() / 1000;
 }
 
+/**
+ * Fetches the sound of these keys now, at the velocity they will be played at, so that they
+ * play on time the first time. Keys already fetched cost nothing.
+ */
+export function prepare(midis, velocity) {
+  const e = live();
+  if (e) e.prepare(midis, velocity);
+}
+
 export function note(midi, when, seconds, velocity) {
   const e = live();
   if (e) e.note(midi, when, seconds, velocity);
@@ -203,8 +299,10 @@ export function chord(midis, when, seconds, velocity) {
   const e = live();
   if (!e) return { stop() {} };
   const group = e.group();
+  // Every note of the chord is struck with the same weight, so that all sound alike; the
+  // lowest is a little louder.
   midis.slice().sort((a, b) => a - b).forEach((midi, i) => {
-    e.note(midi, when + i * 0.012, seconds, (velocity == null ? 0.7 : velocity) * (i ? 0.92 : 1), group.level);
+    e.note(midi, when + i * 0.012, seconds, velocity == null ? 0.7 : velocity, group.level, i ? 0.92 : 1);
   });
   return { stop: group.stop };
 }

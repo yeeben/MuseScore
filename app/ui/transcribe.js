@@ -479,6 +479,8 @@ function selectedNote() {
 
 function showTranscription() {
   const transcription = state.transcription;
+  // The piano's keys for every note, fetched now so that playing the notes starts on time.
+  sound.prepare(transcription.notes.map((note) => note.midi), 0.6);
   if (state.selected != null && !selectedNote()) state.selected = null;
   $('tr-summary').textContent = transcription.summary;
   $('tr-tuning').textContent = `Tuned to A = ${transcription.tuning_hz.toFixed(1)} Hz`;
