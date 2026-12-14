@@ -6,5 +6,6 @@
 # Rust build output
 /target/
 
-# Schemas Tauri writes for editors on every build
-/app/src-tauri/gen/
+# Schemas Tauri writes for editors on every build. The iOS project beside them, gen/apple,
+# is kept: it has its own .gitignore for build output.
+/app/src-tauri/gen/schemas/

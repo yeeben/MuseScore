@@ -275,6 +275,23 @@ Dependencies: `muse-theory` depends on nothing. `muse-score` uses `muse-theory`.
                (the same chord table and progression rules choose the chords of a recording)
 ```
 
+### 4.1 The iPhone spike (2026-12-13, branch `ios-spike`)
+
+Tauri 2 builds the same project for iOS, and it was tried in the simulator. Every crate
+compiled for `aarch64-apple-ios-sim` unchanged, the Rust commands answer, rustysynth loads both
+SoundFonts from the bundle, and the dialog plugin opens the iOS Files picker. Two features need
+a computer and are hidden on a phone, by a `platform` command the screens ask on start: the
+YouTube fetch (iOS apps cannot run yt-dlp; the command refuses there as well) and printing
+(the print command is compiled for the desktop only). The library is now also built as a
+static library, which is how the iOS app links it, and `run()` is the mobile entry point.
+
+What the spike found still to do: the screens are the desktop layout stacked into one column
+(the sidebar becomes a block at the top, chord boxes stand one to a row, the keyboard is
+squeezed, and the page scrolls under the status bar with no safe-area padding); recordings must
+be MP3, while iPhone recordings are usually M4A; iOS mutes web audio under the silent switch
+unless the audio session is set to playback; and neither sound nor transcription has been
+tried on the phone. Tauri CLI 2.11.5 is used because later versions need Rust 1.92.
+
 ## 5. Scores, chords and the keyboard
 
 ### 5.1 The chord chart

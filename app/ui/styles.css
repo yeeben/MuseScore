@@ -51,6 +51,12 @@ body {
   cursor: default;
 }
 
+/* What needs a computer is hidden on a phone; main.js sets the platform. */
+html[data-platform='ios'] .desktop-only,
+html[data-platform='android'] .desktop-only {
+  display: none !important;
+}
+
 [hidden] {
   display: none !important;
 }

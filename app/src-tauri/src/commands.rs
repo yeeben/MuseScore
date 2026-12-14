@@ -112,6 +112,10 @@ pub fn fetch_youtube<R: tauri::Runtime>(
     app: tauri::AppHandle<R>,
     link: String,
 ) -> Result<String, String> {
+    // A phone app cannot run yt-dlp; the screen hides the link there.
+    if cfg!(mobile) {
+        return Err("Fetching from YouTube needs Muse on a computer.".to_string());
+    }
     // The application's own cache folder. Tauri's test runtime, which the development bridge
     // uses, has no identifier, so a name is supplied rather than writing into the cache root.
     let identifier = app.config().identifier.clone();
@@ -398,13 +402,35 @@ pub fn piano_note<R: tauri::Runtime>(
         .map_err(|error| error.to_string())
 }
 
+/// Where the app is running: `ios`, `android` or `desktop`. The screens hide what a phone
+/// cannot do, such as fetching from YouTube or printing.
+#[tauri::command]
+pub fn platform() -> &'static str {
+    if cfg!(target_os = "ios") {
+        "ios"
+    } else if cfg!(target_os = "android") {
+        "android"
+    } else {
+        "desktop"
+    }
+}
+
 /// Opens the system's print dialog for the window, which is also how the chart is saved as
-/// a PDF. The screen's print styles leave only the page of the chart.
+/// a PDF. The screen's print styles leave only the page of the chart. A phone has no print
+/// dialog here, and the screen hides the button there.
 #[tauri::command]
 pub fn print_score<R: tauri::Runtime>(window: tauri::WebviewWindow<R>) -> Result<(), String> {
-    window
-        .print()
-        .map_err(|error| format!("The print dialog could not be opened: {error}"))
+    #[cfg(desktop)]
+    {
+        window
+            .print()
+            .map_err(|error| format!("The print dialog could not be opened: {error}"))
+    }
+    #[cfg(mobile)]
+    {
+        let _ = window;
+        Err("Printing needs Muse on a computer.".to_string())
+    }
 }
 
 #[cfg(test)]
@@ -559,6 +585,11 @@ mod tests {
             json!({ "key": "C major", "chords": [], "next": [], "beatsPerBar": 4, "style": "polka" }),
         );
         assert!(refused.unwrap_err().as_str().unwrap().contains("polka"));
+    }
+
+    #[test]
+    fn the_platform_is_desktop_here() {
+        assert_eq!(invoke("platform", json!({})).unwrap(), json!("desktop"));
     }
 
     #[test]

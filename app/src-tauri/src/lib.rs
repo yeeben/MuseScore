@@ -16,7 +16,7 @@
 //! the chosen instrument; its work is in [`melody`].
 //!
 //! Transcribe can also fetch the recording from a YouTube link, with the user's own yt-dlp;
-//! see [`youtube`].
+//! see [`youtube`]. That needs a computer, so the iPhone app leaves it out, and printing too.
 //!
 //! Every screen plays the same piano: keys rendered by [`piano`] from a SoundFont of a real
 //! piano and played by the web view.
@@ -69,6 +69,7 @@ pub fn invoke_handler<R: tauri::Runtime>(
         commands::export_score,
         commands::print_score,
         commands::piano_note,
+        commands::platform,
     ]
 }
 
@@ -81,11 +82,13 @@ pub fn prepare<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<
         .invoke_handler(invoke_handler())
 }
 
-/// Opens the application window and runs until it is closed.
+/// Opens the application window and runs until it is closed. On the iPhone this is where the
+/// app starts.
 ///
 /// # Panics
 ///
 /// Panics if the window cannot be created, for example when the system has no web view.
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     prepare(tauri::Builder::default())
         .plugin(tauri_plugin_dialog::init())

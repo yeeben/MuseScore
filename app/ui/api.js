@@ -22,6 +22,9 @@ function invoke(command, args) {
   return tauri.core.invoke(command, args);
 }
 
+/** Where Muse is running: 'ios', 'android' or 'desktop'. Outside the app, 'desktop'. */
+export const platform = () => (inApp ? invoke('platform') : Promise.resolve('desktop'));
+
 export const theory = {
   /** The keys of the on-screen keyboard for a range, 'middle' or 'full'. */
   keyboard: (range) => invoke('keyboard', { range }),

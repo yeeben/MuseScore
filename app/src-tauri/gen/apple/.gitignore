@@ -1,0 +1,5 @@
+xcuserdata/
+build/
+Externals/
+# Copied from app/src-tauri at each build
+assets/

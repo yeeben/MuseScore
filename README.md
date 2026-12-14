@@ -192,6 +192,36 @@ Press **Play** to hear the progression with the tempo, beats and loop set on the
 each chord's card is chosen as it sounds, so its notes light up for you to play along. Leaving
 the screen stops it.
 
+## On the iPhone (a first try)
+
+On the `ios-spike` branch Muse also builds as an iPhone app, with Tauri's iOS support. It runs
+in the simulator as the desktop screens squeezed into one column, which is not yet a phone
+layout. Fetching from YouTube and printing are hidden there, because a phone cannot run yt-dlp
+or open the print dialog.
+
+To build it you need Xcode, the Rust iOS targets, the Tauri command-line tool and XcodeGen:
+
+```bash
+rustup target add aarch64-apple-ios aarch64-apple-ios-sim
+```
+
+```bash
+cargo install tauri-cli --version "=2.11.5" --locked
+```
+
+```bash
+brew install xcodegen
+```
+
+Then, from `app/src-tauri`, build for the simulator; the app lands in
+`gen/apple/build/arm64-sim/Muse.app`:
+
+```bash
+cargo tauri ios build --debug --target aarch64-sim
+```
+
+The Xcode project Tauri generated is kept in `app/src-tauri/gen/apple`.
+
 ## Working on the code
 
 ### What is where
