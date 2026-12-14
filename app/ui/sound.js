@@ -1,23 +1,38 @@
 /*
- * A piano sound for the Chords screen, made in the web view with the Web Audio API.
+ * The sound of every screen, played in the web view with the Web Audio API.
  *
- * This is the piano from mockups/sound.js, kept for now so that chords can be heard. Nothing
- * here is a recording: a note is built from individually decaying, slightly out-of-tune
- * partials plus a hammer thump. It is a stand-in. The design gives playback to the Rust side
- * (muse-audio, with a sampled piano), and this file goes when that arrives.
+ * The piano is a real one: Rust renders each key from a SoundFont of a Kawai upright (see
+ * app/src-tauri/src/piano.rs), and this file decodes each key the first time it is wanted,
+ * keeps it, and plays it as often as it is asked to, cutting it short with a damper when the
+ * note is shorter than the rendered key. The web view does the playing because it owns the
+ * clock every screen keeps time by.
+ *
+ * A key heard for the first time has to come from Rust first. prepare() fetches keys ahead,
+ * so that playing never waits; a key asked for before it has arrived is played as soon as it
+ * does, a moment late. If the piano cannot be had at all (outside the app, or the SoundFont is
+ * missing), a piano made from decaying partials stands in for it.
+ *
+ * The guitar view plays a real nylon-string guitar the same way: pass { sound: 'guitar' } to
+ * note(), chord() and prepare(). Notes outside the guitar's range (E2 to E6) fall back to the
+ * piano.
  *
  *   wake()                          start the audio engine; call from a click or key press
  *   now()                           current audio time in seconds
- *   note(midi, when, seconds, velocity)
- *   chord([midi…], when, seconds, velocity)
+ *   prepare([midi…], velocity, { sound })
+ *                                   fetch these keys now, so that they are ready to play
+ *   note(midi, when, seconds, velocity, { sound })
+ *   chord([midi…], when, seconds, velocity, { spread, sound })
+ *                                   answers { stop() }, which silences that chord alone
  *   stopAll()                       silence everything already scheduled
  *   click(when, accented)           a metronome click
  *   makeRecording(samples, rate)    a recording ready to play, from 16-bit samples
  *   playRecording(recording, offset, onEnd)
  *                                   play it from a place; answers { startedAt, stop() }
  *
- * `when` is an audio time from now().
+ * `when` is an audio time from now(). A velocity is from 0 to 1.
  */
+
+import { piano as pianoKeys } from './api.js';
 
 const hz = (midi) => 440 * Math.pow(2, (midi - 69) / 12);
 const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
@@ -79,14 +94,100 @@ function Engine(ac) {
     return source;
   }
 
-  function piano(midi, when, seconds, velocity) {
+  /*
+   * The notes of the real instruments, decoded, by `${sound}:${midi}:${level}`; while a note
+   * is on its way the entry is the promise of it. The piano has a soft and a hard recording of
+   * each key, split at MIDI velocity 80, so each note is rendered at most twice, at a soft and
+   * a hard level; a velocity between is the nearer one made louder or quieter.
+   */
+  const keys = new Map();
+  const failed = new Set();
+  const levelOf = (velocity) => (velocity * 127 <= 80 ? 72 : 104);
+  const loudnessOf = (velocity) => clamp((velocity * 127) / levelOf(velocity), 0.5, 1.5);
+  /*
+   * For each sound: the notes it has, how much its rendered notes are brought up to the
+   * stand-in's loudness, and how quickly a note dies once let go (a damper on the piano, the
+   * hand on the strings on the guitar).
+   */
+  const SOUNDS = {
+    piano: { low: 21, high: 108, gain: 2.2, release: 0.08 },
+    guitar: { low: 40, high: 88, gain: 2.6, release: 0.12 },
+  };
+  const soundOf = (midi, sound) => {
+    const wanted = SOUNDS[sound] ? sound : 'piano';
+    const { low, high } = SOUNDS[wanted];
+    // A note the guitar does not have is played on the piano.
+    return midi >= low && midi <= high && !failed.has(wanted) ? wanted : 'piano';
+  };
+
+  function fetchKey(midi, level, sound) {
+    const name = `${sound}:${midi}:${level}`;
+    const known = keys.get(name);
+    if (known) return known instanceof Promise ? known : Promise.resolve(known);
+    const coming = pianoKeys
+      .note(midi, level, sound === 'piano' ? undefined : sound)
+      .then((bytes) => ac.decodeAudioData(bytes))
+      .then((buffer) => {
+        keys.set(name, buffer);
+        return buffer;
+      })
+      .catch((error) => {
+        keys.delete(name);
+        failed.add(sound);
+        console.warn(`The ${sound} could not be loaded, so a stand-in plays instead:`, error);
+        throw error;
+      });
+    keys.set(name, coming);
+    return coming;
+  }
+
+  function playKey(buffer, when, seconds, gain, into, sound) {
+    const { gain: level, release: fall } = SOUNDS[sound];
+    const start = Math.max(when, ac.currentTime);
+    const release = when + seconds;
+    if (release - start < 0.03) return;
+    const source = ac.createBufferSource();
+    source.buffer = buffer;
+    const out = ac.createGain();
+    // The damper falls when the key is released.
+    out.gain.setValueAtTime(gain * level, start);
+    out.gain.setValueAtTime(gain * level, release);
+    out.gain.setTargetAtTime(0, release, fall);
+    source.connect(out);
+    out.connect(into || voiceBus());
+    source.start(start);
+    source.stop(release + 0.6);
+    source.onended = () => out.disconnect();
+  }
+
+  /* A note of a real instrument, or the stand-in if there is none. */
+  function key(midi, when, seconds, velocity, gain, into, wanted) {
+    const sound = soundOf(midi, wanted);
+    if (failed.has(sound) || midi < 21 || midi > 108) {
+      piano(midi, when, seconds, velocity * gain, into);
+      return;
+    }
+    const level = levelOf(velocity);
+    const loudness = gain * loudnessOf(velocity);
+    const known = keys.get(`${sound}:${midi}:${level}`);
+    if (known && !(known instanceof Promise)) {
+      playKey(known, when, seconds, loudness, into, sound);
+      return;
+    }
+    fetchKey(midi, level, sound).then(
+      (buffer) => playKey(buffer, when, seconds, loudness, into, sound),
+      () => piano(midi, Math.max(when, ac.currentTime), seconds - Math.max(0, ac.currentTime - when), velocity * gain, into),
+    );
+  }
+
+  function piano(midi, when, seconds, velocity, into) {
     const f = hz(midi);
     const out = ac.createGain();
     // The damper falls when the key is released.
     out.gain.setValueAtTime(1, when);
     out.gain.setValueAtTime(1, when + seconds);
     out.gain.setTargetAtTime(0, when + seconds, 0.07);
-    out.connect(voiceBus());
+    out.connect(into || voiceBus());
     const end = when + seconds + 0.5;
 
     // Stiff strings push the upper partials sharp; low strings ring longer.
@@ -134,11 +235,30 @@ function Engine(ac) {
   }
 
   return {
-    note(midi, when, seconds, velocity) {
+    note(midi, when, seconds, velocity, into, gain, sound) {
       const start = Math.max(when, ac.currentTime);
       const length = Math.max(0.06, seconds);
       const force = clamp(velocity == null ? 0.8 : velocity, 0.1, 1);
-      piano(midi, start, length, force);
+      key(midi, start, length, force, gain == null ? 1 : gain, into, sound);
+    },
+    prepare(midis, velocity, wanted) {
+      const level = levelOf(clamp(velocity == null ? 0.7 : velocity, 0.1, 1));
+      for (const midi of new Set(midis)) {
+        const sound = soundOf(midi, wanted);
+        if (!failed.has(sound) && midi >= 21 && midi <= 108) fetchKey(midi, level, sound).catch(() => {});
+      }
+    },
+    /* A level of its own for some notes, so that they can be silenced together. */
+    group() {
+      const level = ac.createGain();
+      level.connect(voiceBus());
+      return {
+        level,
+        stop() {
+          level.gain.setTargetAtTime(0, ac.currentTime, 0.02);
+          setTimeout(() => level.disconnect(), 400);
+        },
+      };
     },
     stopAll() {
       if (!bus) return;
@@ -177,18 +297,36 @@ export function now() {
   return live() ? context.currentTime : performance.now() / 1000;
 }
 
-export function note(midi, when, seconds, velocity) {
+/**
+ * Fetches the sound of these keys now, at the velocity they will be played at, so that they
+ * play on time the first time. Keys already fetched cost nothing.
+ */
+export function prepare(midis, velocity, options) {
   const e = live();
-  if (e) e.note(midi, when, seconds, velocity);
+  if (e) e.prepare(midis, velocity, options && options.sound);
 }
 
-/** Plays notes together, rolled very slightly from the bottom, as a hand would. */
-export function chord(midis, when, seconds, velocity) {
+export function note(midi, when, seconds, velocity, options) {
   const e = live();
-  if (!e) return;
+  if (e) e.note(midi, when, seconds, velocity, undefined, undefined, options && options.sound);
+}
+
+/**
+ * Plays notes together, rolled very slightly from the bottom, as a hand would. Options:
+ * `spread`, the seconds between one note and the next, wider for a strum, and `sound`.
+ * Answers with { stop() }, which silences this chord and nothing else.
+ */
+export function chord(midis, when, seconds, velocity, options) {
+  const { spread, sound } = options || {};
+  const e = live();
+  if (!e) return { stop() {} };
+  const group = e.group();
+  // Every note of the chord is struck with the same weight, so that all sound alike; the
+  // lowest is a little louder.
   midis.slice().sort((a, b) => a - b).forEach((midi, i) => {
-    e.note(midi, when + i * 0.012, seconds, (velocity == null ? 0.7 : velocity) * (i ? 0.92 : 1));
+    e.note(midi, when + i * (spread == null ? 0.012 : spread), seconds, velocity == null ? 0.7 : velocity, group.level, i ? 0.92 : 1, sound);
   });
+  return { stop: group.stop };
 }
 
 export function stopAll() {
@@ -241,8 +379,12 @@ export function makeRecording(samples, sampleRate) {
  * `startedAt` is the audio time (as now() gives) at which `offset` is heard, so the place
  * in the recording at any moment is offset + now() - startedAt. `onEnd` is called if the
  * recording runs to its end, not when it is stopped.
+ *
+ * `options.at` is the audio time to start at, for starting after a count-in.
+ * `options.loop`, { start, end } in seconds of the recording, plays that passage round and
+ * round without a gap once the playing reaches it.
  */
-export function playRecording(buffer, offset, onEnd) {
+export function playRecording(buffer, offset, onEnd, options) {
   if (!live() || !buffer) return null;
   const source = context.createBufferSource();
   source.buffer = buffer;
@@ -250,7 +392,13 @@ export function playRecording(buffer, offset, onEnd) {
   level.gain.value = 0.9;
   source.connect(level);
   level.connect(context.destination);
-  const startedAt = context.currentTime + 0.05;
+  const { at, loop } = options || {};
+  if (loop && loop.end > loop.start) {
+    source.loop = true;
+    source.loopStart = loop.start;
+    source.loopEnd = loop.end;
+  }
+  const startedAt = at == null ? context.currentTime + 0.05 : Math.max(at, context.currentTime);
   let stopped = false;
   source.onended = () => {
     if (!stopped && onEnd) onEnd();

@@ -105,6 +105,9 @@ pub struct Session {
     /// What the user has said about the beat. Anything not said is worked out.
     grid: RhythmSettings,
     spectrogram: Option<Spectrogram>,
+    /// The chord chart of the recording, as far as it has been worked out. See
+    /// [`crate::chart`].
+    pub(crate) chart: crate::chart::ChartWork,
 }
 
 /// What is known about a recording as soon as it is open.
@@ -288,7 +291,18 @@ impl Session {
             hide_unsure: false,
             grid: RhythmSettings::default(),
             spectrogram: None,
+            chart: crate::chart::ChartWork::default(),
         }
+    }
+
+    /// The sound of the recording.
+    pub(crate) fn recording(&self) -> &Recording {
+        &self.recording
+    }
+
+    /// The recording's file name, for example `solo.mp3`.
+    pub fn name(&self) -> &str {
+        &self.name
     }
 
     /// The recording's name and size.

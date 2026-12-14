@@ -238,7 +238,10 @@ pub fn detect_command(raw: &[String]) -> Result<String, String> {
     Ok(output)
 }
 
-fn seconds_option(arguments: &args::Arguments, name: &str) -> Result<Option<f64>, String> {
+pub(crate) fn seconds_option(
+    arguments: &args::Arguments,
+    name: &str,
+) -> Result<Option<f64>, String> {
     arguments
         .option(name)
         .map(|text| match text.parse::<f64>() {
@@ -248,12 +251,12 @@ fn seconds_option(arguments: &args::Arguments, name: &str) -> Result<Option<f64>
         .transpose()
 }
 
-fn save(file: &str, bytes: &[u8]) -> Result<(), String> {
+pub(crate) fn save(file: &str, bytes: &[u8]) -> Result<(), String> {
     std::fs::write(file, bytes).map_err(|error| format!("could not save '{file}': {error}"))
 }
 
 /// A time as minutes and seconds, for example `1:02.35`.
-fn clock(seconds: f64) -> String {
+pub(crate) fn clock(seconds: f64) -> String {
     let hundredths = (seconds.max(0.0) * 100.0).round() as u64;
     format!(
         "{}:{:02}.{:02}",
@@ -281,7 +284,7 @@ fn written(pitch: Pitch) -> String {
 }
 
 /// A tempo as a whole number of beats a minute.
-fn bpm(tempo: f64) -> String {
+pub(crate) fn bpm(tempo: f64) -> String {
     format!("{:.0}", tempo)
 }
 
@@ -544,7 +547,7 @@ fn note_json(note: &DetectedNote, place: Option<(&Rhythm, Placed)>) -> String {
 }
 
 /// Text as a JSON string, with the characters JSON does not allow escaped.
-fn json_string(text: &str) -> String {
+pub(crate) fn json_string(text: &str) -> String {
     let mut output = String::with_capacity(text.len() + 2);
     output.push('"');
     for character in text.chars() {

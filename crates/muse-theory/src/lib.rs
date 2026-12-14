@@ -1,10 +1,11 @@
-//! Music theory for Muse: pitches, intervals, keys and chords, and the four things the
+//! Music theory for Muse: pitches, intervals, keys and chords, and the things the
 //! application does with them.
 //!
 //! - **Name a chord** from the keys pressed: [`identify()`].
 //! - **Show a chord** on the keyboard, in several voicings: [`voice`].
 //! - **Rewrite** keys and chord symbols for a transposing instrument: [`Instrument`].
 //! - **Suggest** what chord could come next, and why: [`suggest()`].
+//! - **Choose notes** for a melodic line over each chord, and why: [`melody`].
 //!
 //! The crate has no dependencies and does no input or output, so everything in it can be tried
 //! from a test or from the `muse` command-line tool.
@@ -61,9 +62,11 @@
 
 pub mod chord;
 pub mod error;
+pub mod guitar;
 pub mod identify;
 pub mod interval;
 pub mod key;
+pub mod melody;
 pub mod pitch;
 pub mod roman;
 pub mod suggest;
@@ -72,9 +75,11 @@ pub mod voicing;
 
 pub use chord::{spell_root, Chord, ChordTone, Degree, Family, FormulaTone, Quality};
 pub use error::ParseError;
+pub use guitar::{guitar_shapes, progression_shapes, GuitarShape};
 pub use identify::{identify, Identification};
 pub use interval::{Interval, IntervalQuality};
 pub use key::{Key, Mode};
+pub use melody::{note_choices, progression_choices, NoteChoices, NoteRole, ScaleKind};
 pub use pitch::{Accidental, Letter, NoteName, Pitch, PitchClass};
 pub use roman::roman_numeral;
 pub use suggest::{suggest, Suggestion};

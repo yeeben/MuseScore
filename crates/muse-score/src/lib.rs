@@ -20,6 +20,9 @@
 //! Lengths and positions are counted in ticks of a twelfth of a beat ([`TICKS_PER_BEAT`]),
 //! the same grid `muse-transcribe` quantises to. The beat is always a quarter note.
 //!
+//! A chord chart needs none of that: [`chart_musicxml`] writes one chord a bar over bars of
+//! slashes, straight from a list of chords.
+//!
 //! The model is far smaller than MusicXML: one staff, one voice, one key and one time
 //! signature, with notes, rests, ties, triplets and chord symbols. It has no way to read a
 //! MusicXML file back in.
@@ -63,6 +66,7 @@
 //! assert!(for_alto.contains("<root-step>C</root-step>"));
 //! ```
 
+pub mod chart;
 pub mod key;
 pub mod midi;
 pub mod model;
@@ -70,6 +74,7 @@ pub mod musicxml;
 mod spell;
 pub mod values;
 
+pub use chart::{chart_musicxml, ChartSettings};
 pub use key::estimate_key;
 pub use model::{Bar, ChordSymbol, Item, ItemKind, MelodyNote, Score, ScoreSettings, MOST_BARS};
 pub use values::{notated, note_values, rest_values, value_name, Notated, TICKS_PER_BEAT};

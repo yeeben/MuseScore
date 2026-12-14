@@ -14,31 +14,36 @@
         <button type="button" class="nav-item" data-view="transcribe">Transcribe</button>
         <button type="button" class="nav-item" data-view="score">Score</button>
         <button type="button" class="nav-item" data-view="chords">Chords</button>
+        <button type="button" class="nav-item" data-view="melody">Melody</button>
       </nav>
 
       <main class="view" id="view-transcribe" hidden>
         <header class="view-header">
           <h1>Transcribe</h1>
           <span class="muted" id="tr-file"></span>
-          <button type="button" class="button" id="tr-change" hidden>Change file</button>
+          <button type="button" class="button" id="tr-change" hidden>Change recording</button>
           <span class="spacer"></span>
-          <button type="button" class="button primary" id="tr-engrave" hidden>Engrave lead sheet</button>
+          <button type="button" class="button primary" id="tr-engrave" hidden>Show chord chart</button>
         </header>
         <p class="error" id="tr-error" role="alert" hidden></p>
 
         <section class="panel choose" id="tr-empty" aria-label="Choose a recording">
           <div>
             <h2 class="large">Choose a recording</h2>
-            <p class="muted">An MP3 with one instrument playing and nothing else: no backing track, no singing.</p>
-          </div>
-          <div class="pill-row" role="group" aria-label="Instrument in the recording">
-            <span class="muted">Which instrument is it?</span>
-            <button type="button" class="pill" aria-pressed="true">Alto saxophone</button>
-            <button type="button" class="pill" disabled>Piano <span class="tag">Not built yet</span></button>
+            <p class="muted">An MP3 file or a YouTube link with one melody playing alone: no backing track, no singing.</p>
           </div>
           <div class="actions">
             <button type="button" class="button primary" id="tr-choose">Choose MP3 file</button>
+            <button type="button" class="button" id="tr-keep" hidden>Keep the open recording</button>
           </div>
+          <form class="link-form" id="tr-link-form">
+            <label for="tr-link">Or paste a YouTube link</label>
+            <div class="actions">
+              <input type="url" class="text" id="tr-link" placeholder="https://www.youtube.com/watch?v=…" spellcheck="false" autocomplete="off">
+              <button type="submit" class="button" id="tr-fetch">Fetch from YouTube</button>
+            </div>
+            <p class="small-print">Uses yt-dlp and ffmpeg on this computer (brew install yt-dlp ffmpeg); videos up to 20 minutes. For your own practice only: YouTube's terms don't allow downloading.</p>
+          </form>
         </section>
 
         <section class="panel" id="tr-working" aria-label="Transcribing" aria-live="polite" hidden>
@@ -136,7 +141,7 @@
               <h2>What was found</h2>
               <p id="tr-summary"></p>
               <p class="muted" id="tr-tuning"></p>
-              <p class="muted small-print">Only a saxophone playing alone can be read. If chords or other instruments sound at the same time, most notes will be missing or marked unsure.</p>
+              <p class="muted small-print">Only one melody playing alone can be read, in about a saxophone's range. If chords or other instruments sound at the same time, most notes will be missing or marked unsure.</p>
               <div class="pill-row">
                 <button type="button" class="pill small" id="tr-restore" hidden>Undo all corrections</button>
               </div>
@@ -152,17 +157,17 @@
           <span class="spacer"></span>
           <div class="pill-row" id="sc-exports" hidden>
             <button type="button" class="button" id="sc-save-musicxml">Save MusicXML</button>
-            <button type="button" class="button" id="sc-save-midi">Save MIDI</button>
+            <button type="button" class="button" id="sc-save-text">Save as text</button>
             <button type="button" class="button" id="sc-print">Print or save PDF</button>
           </div>
         </header>
         <p class="error" id="sc-error" role="alert" hidden></p>
         <p class="muted" id="sc-status" role="status" hidden></p>
 
-        <section class="panel choose" id="sc-empty" aria-label="No score yet">
+        <section class="panel choose" id="sc-empty" aria-label="No chart yet">
           <div>
-            <h2 class="large">No lead sheet yet</h2>
-            <p class="muted" id="sc-empty-why">The lead sheet is engraved from a transcription. Open a recording in Transcribe, correct its notes and its beat, and come back.</p>
+            <h2 class="large">No chord chart yet</h2>
+            <p class="muted" id="sc-empty-why">The chord chart is worked out from a recording. Open one in Transcribe and come back.</p>
           </div>
           <div class="actions">
             <button type="button" class="button primary" id="sc-to-transcribe">Go to Transcribe</button>
@@ -175,27 +180,42 @@
               <button type="button" class="button primary" id="sc-play">Play</button>
               <span class="beat-dots" id="sc-dots" aria-hidden="true"></span>
               <span class="position wide" id="sc-position">Bar 1, beat 1</span>
-              <span class="stepper">
-                <span class="muted">Tempo</span>
-                <button type="button" class="pill small" id="sc-tempo-down" aria-label="Slower">−</button>
-                <span class="value wide" id="sc-tempo">100%</span>
-                <button type="button" class="pill small" id="sc-tempo-up" aria-label="Faster">+</button>
-              </span>
-              <label class="check"><input type="checkbox" id="sc-metronome" checked> Metronome</label>
-              <label class="check"><input type="checkbox" id="sc-tune" checked> Play the tune</label>
+              <label class="check"><input type="checkbox" id="sc-recording" checked> Recording</label>
+              <label class="check"><input type="checkbox" id="sc-chords"> Chords</label>
+              <label class="check"><input type="checkbox" id="sc-click"> Click</label>
               <label class="check"><input type="checkbox" id="sc-count-in"> Count in</label>
-            </div>
-            <div class="actions">
               <label class="check"><input type="checkbox" id="sc-loop"> Loop bars</label>
               <span class="stepper">
                 <input type="number" class="number" id="sc-loop-from" min="1" value="1" aria-label="First bar of the loop">
                 <span class="muted">to</span>
                 <input type="number" class="number" id="sc-loop-to" min="1" value="4" aria-label="Last bar of the loop">
               </span>
+              <button type="button" class="button" id="sc-to-progression" title="Make these bars the progression on the Chords screen: the looped bars, or the whole chart">Send to Chords</button>
+            </div>
+            <div class="actions grid-controls">
               <span class="stepper">
                 <label class="muted" for="sc-key">Key</label>
                 <select id="sc-key"></select>
               </span>
+              <label class="check"><input type="checkbox" id="sc-numerals"> Roman numerals</label>
+              <span class="stepper">
+                <span class="muted">Tempo</span>
+                <span class="value" id="sc-tempo">–</span>
+                <button type="button" class="pill small" id="sc-other-tempo" hidden></button>
+              </span>
+              <span class="stepper">
+                <span class="muted">Beats in a bar</span>
+                <button type="button" class="pill small" id="sc-beats-down" aria-label="Fewer beats in a bar">−</button>
+                <strong id="sc-beats">4</strong>
+                <button type="button" class="pill small" id="sc-beats-up" aria-label="More beats in a bar">+</button>
+              </span>
+              <span class="stepper">
+                <span class="muted">Bar line</span>
+                <button type="button" class="pill small" id="sc-bar-earlier" title="Start every bar one beat earlier">◀ a beat</button>
+                <button type="button" class="pill small" id="sc-bar-later" title="Start every bar one beat later">a beat ▶</button>
+              </span>
+              <button type="button" class="pill small" id="sc-work-out" hidden>Work it out again</button>
+              <span class="spacer"></span>
               <span class="range-picker" role="group" aria-label="Zoom">
                 <button type="button" class="pill small" id="sc-zoom-out" aria-label="Smaller">−</button>
                 <button type="button" class="pill small" id="sc-zoom-in" aria-label="Larger">+</button>
@@ -204,20 +224,26 @@
             <p class="muted" id="sc-summary"></p>
           </section>
 
-          <section class="sheet" id="sc-sheet" aria-label="Lead sheet">
-            <p class="sheet-note" id="sc-sheet-note" hidden></p>
-            <div class="sheet-pages" id="sc-pages"></div>
+          <section class="sheet" id="sc-sheet" aria-label="Chord chart">
+            <div class="chart-page" id="sc-page">
+              <h2 class="chart-title" id="sc-title"></h2>
+              <p class="chart-facts" id="sc-facts"></p>
+              <div class="chart-bars" id="sc-bars"></div>
+            </div>
           </section>
 
-          <section class="panel" aria-label="Keyboard">
+          <section class="panel" aria-label="The chord of this bar">
             <div class="actions">
-              <span class="muted">Sounding <strong class="sounding" id="sc-sounding">–</strong></span>
-              <span class="muted">Written <strong class="sounding written" id="sc-written">–</strong></span>
-              <span class="muted small-print">The keyboard always shows the note that sounds, whichever instrument the page is written for.</span>
+              <span class="muted" id="sc-bar-name">Bar 1</span>
+              <span class="pill-row" id="sc-readings" role="group" aria-label="The chord and what else it could be"></span>
+              <span class="muted" id="sc-bar-facts"></span>
+              <span class="spacer"></span>
+              <button type="button" class="button" id="sc-to-chords">Open in Chords</button>
             </div>
             <div class="keyboard-scroll">
               <div class="keyboard" id="sc-keyboard"></div>
             </div>
+            <p class="muted small-print">The keyboard always shows the chord that sounds, whichever instrument the chart is written for. Blue keys are the left hand, amber the right.</p>
           </section>
         </div>
       </main>
@@ -229,6 +255,11 @@
             <span class="muted pad">Key</span>
             <span class="pill-row" id="key-pills"></span>
             <span class="muted pad">major</span>
+          </div>
+          <span class="spacer"></span>
+          <div class="pill-row" role="group" aria-label="Show chords for">
+            <button type="button" class="pill" id="show-piano" aria-pressed="true">Piano</button>
+            <button type="button" class="pill" id="show-guitar" aria-pressed="false">Guitar</button>
           </div>
         </header>
         <p class="error" id="error" role="alert" hidden></p>
@@ -242,15 +273,20 @@
                 <div class="muted reading-note" id="chord-note"></div>
               </div>
               <div class="tones" id="tones"></div>
-              <div class="keyboard-scroll">
+              <div class="keyboard-scroll" id="keyboard-area">
                 <div class="keyboard" id="keyboard"></div>
+              </div>
+              <div class="guitar-area" id="guitar-area" hidden>
+                <div class="shapes" id="guitar-shapes" role="group" aria-label="Ways to play the chord"></div>
+                <p class="muted small-print" id="guitar-note"></p>
               </div>
               <div class="actions">
                 <button type="button" class="button primary" id="play-keys">Play</button>
                 <button type="button" class="button strong" id="add-current">Add to progression</button>
+                <button type="button" class="button" id="replace-selected" hidden>Replace chord</button>
                 <button type="button" class="button" id="clear-keys">Clear keys</button>
                 <span class="muted" id="key-hint"></span>
-                <span class="range-picker" role="group" aria-label="Keyboard range">
+                <span class="range-picker" role="group" aria-label="Keyboard range" id="range-picker">
                   <button type="button" class="pill small" id="range-middle">C2 to C7</button>
                   <button type="button" class="pill small" id="range-full">88 keys</button>
                 </span>
@@ -258,28 +294,12 @@
             </section>
 
             <section class="panel" aria-label="Build a chord">
-              <h2>Show a chord on the keys</h2>
+              <h2 id="builder-title">Show a chord on the keys</h2>
               <div class="pill-row" role="group" aria-label="Root" id="root-pills"></div>
               <div class="pill-row" role="group" aria-label="Quality" id="quality-pills"></div>
               <div class="pill-row" role="group" aria-label="Voicing" id="voicing-pills"></div>
               <p class="muted" id="voicing-note"></p>
-            </section>
-          </div>
-
-          <aside class="column-side">
-            <section class="panel" aria-label="Progression">
-              <h2>Progression</h2>
-              <p class="muted" id="progression-empty">Nothing yet. Add the chord on the keyboard, pick a suggestion, or start from a common pattern.</p>
-              <div class="pill-row" id="progression"></div>
-              <div class="pill-row" id="progression-actions">
-                <button type="button" class="button primary" id="play-progression">Play</button>
-                <button type="button" class="button" id="remove-last">Remove last</button>
-                <button type="button" class="button" id="clear-progression">Clear</button>
-              </div>
-              <div class="pill-row presets">
-                <span class="muted">Start from</span>
-                <span class="pill-row" id="presets"></span>
-              </div>
+              <p class="muted" id="guitar-builder-note" hidden>On the guitar each chord is shown in the shapes that fit it, from the bottom of the neck up.</p>
             </section>
 
             <section class="panel" aria-label="Suggested next chords">
@@ -287,7 +307,126 @@
               <div class="suggestions" id="suggestions"></div>
               <p class="muted small-print">Jazz rules: ii–V–I, secondary dominants, tritone substitutes and borrowed chords.</p>
             </section>
+
+            <section class="panel" aria-label="Start from a progression">
+              <h2>Start from a progression</h2>
+              <div class="pill-row presets" id="presets"></div>
+              <p class="muted small-print">Each puts a well-known progression in the key into the progression, a chord a bar, in place of what is there.</p>
+            </section>
+          </div>
+
+          <aside class="column-side">
+            <section class="panel" aria-label="Progression">
+              <h2>Progression</h2>
+              <p class="muted" id="progression-note" hidden></p>
+              <p class="muted" id="progression-empty">Nothing yet. Add the chord on the keyboard, pick a suggestion, start from a common pattern, or send a chart from the Score screen.</p>
+              <div class="progression" id="progression" role="group" aria-label="Chords of the progression"></div>
+              <div class="progression-controls" id="progression-controls">
+                <div class="pill-row">
+                  <button type="button" class="button primary" id="play-progression">Play</button>
+                  <button type="button" class="button" id="remove-chord">Remove last</button>
+                  <button type="button" class="button" id="clear-progression">Clear</button>
+                  <button type="button" class="button" id="to-melody">Notes for a melody</button>
+                </div>
+                <div class="pill-row">
+                  <span class="stepper">
+                    <label class="muted" for="progression-tempo">Tempo</label>
+                    <input type="number" class="number" id="progression-tempo" min="40" max="260" value="120">
+                  </span>
+                  <span class="stepper">
+                    <label class="muted" for="progression-beats">Beats a chord</label>
+                    <input type="number" class="number" id="progression-beats" min="1" max="12" value="4">
+                  </span>
+                  <label class="check"><input type="checkbox" id="progression-click"> Click</label>
+                </div>
+                <div class="pill-row">
+                  <label class="check"><input type="checkbox" id="progression-loop"> Loop chords</label>
+                  <span class="stepper">
+                    <input type="number" class="number" id="progression-loop-from" min="1" value="1" aria-label="First chord of the loop">
+                    <span class="muted">to</span>
+                    <input type="number" class="number" id="progression-loop-to" min="1" value="4" aria-label="Last chord of the loop">
+                  </span>
+                </div>
+                <p class="muted small-print">Click a chord to change it with the buttons on the left, and click it again to let go. Drag a chord to move it. Shift-click another chord to loop from the selected one to it. With a chord selected, the arrow keys move along, Alt and an arrow moves the chord, and Delete removes it.</p>
+              </div>
+            </section>
           </aside>
+        </div>
+      </main>
+
+      <main class="view" id="view-melody" hidden>
+        <header class="view-header">
+          <h1>Melody</h1>
+          <span class="muted" id="ml-key"></span>
+          <span class="spacer"></span>
+          <div class="pill-row" role="group" aria-label="Instrument" id="ml-instruments"></div>
+        </header>
+        <p class="error" id="ml-error" role="alert" hidden></p>
+
+        <section class="panel choose" id="ml-empty" aria-label="No progression yet" hidden>
+          <div>
+            <h2 class="large">No chords yet</h2>
+            <p class="muted">This screen shows which notes go well with each chord of the progression on the Chords screen. Build one there, or send a chart to it from the Score screen.</p>
+          </div>
+          <div class="actions">
+            <button type="button" class="button primary" id="ml-to-chords">Go to Chords</button>
+          </div>
+        </section>
+
+        <div class="melody-review" id="ml-review" hidden>
+          <section class="panel" aria-label="Chords of the progression">
+            <div class="melody-bars" id="ml-bars" role="group" aria-label="Chords"></div>
+            <div class="actions melody-play">
+              <button type="button" class="button primary" id="ml-play">Play</button>
+              <span class="muted small-print" id="ml-play-note"></span>
+            </div>
+            <p class="muted small-print">Choose a chord to see its notes, or press Play: each chord's notes light up as it sounds, for playing along. The arrow keys move along.</p>
+          </section>
+
+          <section class="panel" aria-label="Notes for the chord">
+            <div class="reading">
+              <div class="chord-name" id="ml-chord" aria-live="polite">—</div>
+              <div class="numeral" id="ml-numeral"></div>
+              <div class="muted reading-note" id="ml-sounding"></div>
+            </div>
+            <p class="scale-line"><strong id="ml-scale"></strong> <span class="muted" id="ml-scale-notes"></span></p>
+            <p class="muted" id="ml-scale-reason"></p>
+            <div class="keyboard-scroll">
+              <div class="keyboard" id="ml-keyboard"></div>
+            </div>
+            <div class="legend" aria-hidden="true">
+              <span class="role-chord"><span class="swatch"></span>Chord tone</span>
+              <span class="role-chord guide"><span class="swatch"></span>Guide tone (3rd, 7th)</span>
+              <span class="role-tension"><span class="swatch"></span>Tension</span>
+              <span class="role-scale"><span class="swatch"></span>Scale note</span>
+              <span class="role-avoid"><span class="swatch"></span>Use with care</span>
+            </div>
+            <p class="muted small-print" id="ml-range"></p>
+            <div class="note-groups" id="ml-groups"></div>
+            <p class="muted small-print" id="ml-outside"></p>
+          </section>
+
+          <section class="panel" aria-label="Moving to the next chord">
+            <div class="move-columns">
+              <div>
+                <h3 id="ml-next-title">Into the next chord</h3>
+                <p class="muted small-print" id="ml-no-next" hidden></p>
+                <div id="ml-next">
+                  <h4>Guide tones</h4>
+                  <p class="muted small-print">Each 3rd and 7th, and the nearest 3rd or 7th of the next chord: the backbone of a line through the changes.</p>
+                  <ul class="moves" id="ml-guides"></ul>
+                  <h4>Notes that lead in</h4>
+                  <p class="muted small-print">Notes of this chord that stay, or move a half or whole step, to a note of the next one. Those reaching its 3rd or 7th come first.</p>
+                  <ul class="moves" id="ml-leads"></ul>
+                </div>
+              </div>
+              <div>
+                <h3>Approach notes</h3>
+                <p class="muted small-print">Into each chord tone from the half step below or the scale note above. Play the note above, then the one below, to enclose it.</p>
+                <ul class="moves" id="ml-approaches"></ul>
+              </div>
+            </div>
+          </section>
         </div>
       </main>
     </div>

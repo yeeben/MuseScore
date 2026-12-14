@@ -1,21 +1,28 @@
 //! The Tauri commands: what the front end can call with `invoke`.
 //!
-//! Each command hands straight over to a function in [`crate::chords`], [`crate::transcribe`]
-//! or [`crate::score`], which is where the work and its documentation are. The only thing added here is that an error crosses to the
-//! front end as its message, a plain sentence the screen can show.
+//! Each command hands straight over to a function in [`crate::chords`], [`crate::transcribe`],
+//! [`crate::chart`], [`crate::score`], [`crate::melody`], [`crate::guitar`], [`crate::piano`]
+//! or [`crate::youtube`], which is where the work and its documentation are.
+//! The only thing added here is that an error crosses to the front end as its message, a
+//! plain sentence the screen can show.
 //!
 //! The front end calls these by name with the arguments as an object, for example
 //! `invoke('identify_chord', { notes: [48, 52, 55, 57], key: 'C major' })`.
 
+use crate::chart::{self, ChartChange, ChartView};
 use crate::chords::{
-    self, BuiltChord, ChordOptions, ChordRef, Identified, NamedChord, PianoKey, Suggested,
+    self, BuiltChord, ChordOptions, ChordRef, Identified, NamedChord, PianoKey, ProgressionChord,
+    Suggested,
 };
+use crate::guitar::{self, GuitarView};
+use crate::melody::{self, MelodyView};
+use crate::piano::{self, PianoState, Sound};
 use crate::score::{self, LeadSheet};
 use crate::transcribe::{
     GridChange, NoteChange, RecordingInfo, Session, SpectrogramInfo, TranscriptionView, Workspace,
 };
 use tauri::ipc::Response;
-use tauri::State;
+use tauri::{Manager, State};
 use tauri_plugin_dialog::DialogExt;
 
 /// The keys of the on-screen keyboard for a range, `middle` or `full`. See
@@ -56,6 +63,16 @@ pub fn roman_numerals(key: String, chords: Vec<ChordRef>) -> Result<Vec<NamedCho
     chords::roman_numerals(&key, &chords).map_err(|error| error.to_string())
 }
 
+/// Every chord of a progression laid out on the keyboard in its own voicing. See
+/// [`chords::voice_progression`].
+#[tauri::command]
+pub fn voice_progression(
+    key: String,
+    chords: Vec<ProgressionChord>,
+) -> Result<Vec<BuiltChord>, String> {
+    chords::voice_progression(&key, &chords).map_err(|error| error.to_string())
+}
+
 /// Chords that could follow a progression in a key, with reasons. See
 /// [`chords::suggest_chords`].
 #[tauri::command]
@@ -73,6 +90,33 @@ pub fn choose_recording<R: tauri::Runtime>(app: tauri::AppHandle<R>) -> Option<S
         .blocking_pick_file()
         .and_then(|file| file.into_path().ok())
         .map(|path| path.to_string_lossy().into_owned())
+}
+
+/// Fetches the sound of a YouTube video as an MP3 and answers with its path, for
+/// `open_recording`. See [`crate::youtube::fetch_audio`]. The MP3s are kept in the
+/// application's cache folder, so a video fetched before opens at once.
+#[tauri::command(async)]
+pub fn fetch_youtube<R: tauri::Runtime>(
+    app: tauri::AppHandle<R>,
+    link: String,
+) -> Result<String, String> {
+    // The application's own cache folder. Tauri's test runtime, which the development bridge
+    // uses, has no identifier, so a name is supplied rather than writing into the cache root.
+    let identifier = app.config().identifier.clone();
+    let name = if identifier.is_empty() {
+        "muse-app".to_string()
+    } else {
+        identifier
+    };
+    let folder = app
+        .path()
+        .cache_dir()
+        .unwrap_or_else(|_| std::env::temp_dir())
+        .join(name)
+        .join("YouTube");
+    crate::youtube::fetch_audio(&link, &folder)
+        .map(|path| path.to_string_lossy().into_owned())
+        .map_err(|error| error.to_string())
 }
 
 /// Opens an MP3 as the recording being transcribed. See [`Session::open`].
@@ -210,8 +254,136 @@ pub fn export_score(
         .map_err(|error| error.to_string())
 }
 
-/// Opens the system's print dialog for the window, which is also how the score is saved as
-/// a PDF. The screen's print styles leave only the pages of the score.
+/// The chord chart of the open recording, written for an instrument (`concert`, `alto`,
+/// `tenor`, `bflat` or `baritone`). See [`chart::chord_chart`].
+#[tauri::command(async)]
+pub fn chord_chart(
+    workspace: State<'_, Workspace>,
+    instrument: String,
+) -> Result<ChartView, String> {
+    workspace
+        .with(|session| Ok(chart::chord_chart(session, &instrument)))
+        .map_err(|error| error.to_string())?
+        .map_err(|error| error.to_string())
+}
+
+/// Says something about the chart's key, tempo or bar line and answers with the chart worked
+/// out again. See [`chart::adjust_chart`].
+#[tauri::command(async)]
+pub fn adjust_chart(
+    workspace: State<'_, Workspace>,
+    change: ChartChange,
+    instrument: String,
+) -> Result<ChartView, String> {
+    workspace
+        .with(|session| Ok(chart::adjust_chart(session, &change, &instrument)))
+        .map_err(|error| error.to_string())?
+        .map_err(|error| error.to_string())
+}
+
+/// Shows the save dialog for a chord chart file of the given kind (`musicxml` or `text`).
+/// Answers with the chosen path, or nothing if the dialog was cancelled.
+#[tauri::command(async)]
+pub fn choose_chart_path<R: tauri::Runtime>(
+    app: tauri::AppHandle<R>,
+    workspace: State<'_, Workspace>,
+    kind: String,
+) -> Result<Option<String>, String> {
+    let name = workspace
+        .with(|session| Ok(chart::export_name(session, &kind)))
+        .map_err(|error| error.to_string())?
+        .map_err(|error| error.to_string())?;
+    let (label, ending) = if kind == "text" {
+        ("Text file", "txt")
+    } else {
+        ("MusicXML score", "musicxml")
+    };
+    Ok(app
+        .dialog()
+        .file()
+        .add_filter(label, &[ending])
+        .set_file_name(name)
+        .blocking_save_file()
+        .and_then(|chosen| chosen.into_path().ok())
+        .map(|path| path.to_string_lossy().into_owned()))
+}
+
+/// Saves the chord chart to a file and answers with a sentence saying so. See
+/// [`chart::export`].
+#[tauri::command(async)]
+pub fn export_chart(
+    workspace: State<'_, Workspace>,
+    kind: String,
+    instrument: String,
+    path: String,
+) -> Result<String, String> {
+    workspace
+        .with(|session| {
+            Ok(chart::export(
+                session,
+                &kind,
+                &instrument,
+                std::path::Path::new(&path),
+            ))
+        })
+        .map_err(|error| error.to_string())?
+        .map_err(|error| error.to_string())
+}
+
+/// The notes that go well with each chord of a progression, written for an instrument. See
+/// [`guitar::guitar_chords`].
+#[tauri::command]
+pub fn guitar_chords(
+    key: String,
+    current: Option<ChordRef>,
+    progression: Vec<ChordRef>,
+) -> Result<GuitarView, String> {
+    guitar::guitar_chords(&key, current.as_ref(), &progression).map_err(|error| error.to_string())
+}
+
+/// [`melody::melody_choices`].
+#[tauri::command]
+pub fn melody_choices(
+    key: String,
+    chords: Vec<ChordRef>,
+    loops: bool,
+    instrument: String,
+) -> Result<MelodyView, String> {
+    melody::melody_choices(&key, &chords, loops, &instrument).map_err(|error| error.to_string())
+}
+
+/// The sound of one note, `midi`, struck at `velocity` (1 to 127), as a WAV file: of the piano,
+/// or of the guitar when `sound` is `guitar`. See [`piano::Piano::note`]. Each SoundFont is
+/// loaded the first time, from the application's resources or, while working on the code,
+/// from beside its sources.
+#[tauri::command(async)]
+pub fn piano_note<R: tauri::Runtime>(
+    app: tauri::AppHandle<R>,
+    piano: State<'_, PianoState>,
+    midi: u8,
+    velocity: u8,
+    sound: Option<String>,
+) -> Result<Response, String> {
+    let sound = match sound.as_deref() {
+        None => Sound::Piano,
+        Some(name) => {
+            Sound::named(name).ok_or_else(|| format!("there is no sound called {name}"))?
+        }
+    };
+    let mut places = Vec::new();
+    if let Ok(resources) = app.path().resource_dir() {
+        places.push(resources.join("sounds"));
+    }
+    places.push(piano::source_folder());
+    piano
+        .instrument(sound, &places)
+        .and_then(|instrument| instrument.note(midi, velocity))
+        .map(Response::new)
+        .map_err(|error| error.to_string())
+}
+
+/// Opens the system's print dialog for the window, which is also how the chart is saved as
+/// a PDF. The screen's print styles leave only the page of the chart.
 #[tauri::command]
 pub fn print_score<R: tauri::Runtime>(window: tauri::WebviewWindow<R>) -> Result<(), String> {
     window
@@ -296,7 +468,12 @@ mod tests {
 
         /// Calls a command that answers with raw bytes.
         fn bytes(&self, command: &str) -> Vec<u8> {
-            match self.call(command, json!({})).expect("the command to work") {
+            self.bytes_with(command, json!({}))
+        }
+
+        /// Calls a command with arguments that answers with raw bytes.
+        fn bytes_with(&self, command: &str, arguments: Value) -> Vec<u8> {
+            match self.call(command, arguments).expect("the command to work") {
                 InvokeResponseBody::Raw(bytes) => bytes,
                 InvokeResponseBody::Json(text) => panic!("expected bytes, got {text}"),
             }
@@ -306,6 +483,51 @@ mod tests {
     /// Calls a command on a fresh application and returns what the front end would receive.
     fn invoke(command: &str, arguments: Value) -> Result<Value, Value> {
         TestApp::start().invoke(command, arguments)
+    }
+
+    #[test]
+    fn piano_note_answers_with_a_wav_and_refuses_a_note_off_the_keys() {
+        let app = TestApp::start();
+        let wav = app.bytes_with("piano_note", json!({ "midi": 60, "velocity": 96 }));
+        assert_eq!(&wav[..4], b"RIFF");
+        assert!(wav.len() > 44_100 * 4, "seconds of sound");
+        let refused = app
+            .invoke("piano_note", json!({ "midi": 12, "velocity": 96 }))
+            .unwrap_err();
+        assert!(refused.as_str().unwrap().contains("outside"), "{refused}");
+        let guitar = app.bytes_with(
+            "piano_note",
+            json!({ "midi": 40, "velocity": 96, "sound": "guitar" }),
+        );
+        assert_eq!(&guitar[..4], b"RIFF");
+        assert_ne!(
+            guitar,
+            app.bytes_with("piano_note", json!({ "midi": 40, "velocity": 96 }))
+        );
+        let no_sound = app
+            .invoke(
+                "piano_note",
+                json!({ "midi": 40, "velocity": 96, "sound": "banjo" }),
+            )
+            .unwrap_err();
+        assert!(no_sound.as_str().unwrap().contains("banjo"), "{no_sound}");
+    }
+
+    #[test]
+    fn melody_choices_answers_with_each_chords_notes() {
+        let view = invoke(
+            "melody_choices",
+            json!({
+                "key": "C major",
+                "chords": [{ "root": 2, "quality": "m7" }, { "root": 7, "quality": "7" }],
+                "loops": true,
+                "instrument": "concert",
+            }),
+        )
+        .unwrap();
+        assert_eq!(view["chords"][0]["scale"], json!("D Dorian"));
+        assert_eq!(view["chords"][1]["notes"].as_array().unwrap().len(), 12);
+        assert_eq!(view["chords"][1]["notes"][5]["role"], json!("avoid"));
     }
 
     #[test]
@@ -408,6 +630,29 @@ mod tests {
                 { "chord": { "root": 9, "quality": "7" }, "symbol": "A7", "numeral": "V7/ii" }
             ])
         );
+    }
+
+    #[test]
+    fn voice_progression_answers_with_the_keys_of_every_chord() {
+        let voiced = invoke(
+            "voice_progression",
+            json!({
+                "key": "C major",
+                "chords": [
+                    { "chord": { "root": 2, "quality": "m7" }, "voicing": "split" },
+                    { "chord": { "root": 7, "quality": "7" }, "voicing": "shell" }
+                ]
+            }),
+        )
+        .unwrap();
+        let voiced = voiced.as_array().unwrap();
+        assert_eq!(voiced.len(), 2);
+        assert_eq!(voiced[0]["symbol"], json!("Dm7"));
+        assert_eq!(voiced[1]["numeral"], json!("V7"));
+        assert_eq!(voiced[1]["voicing"], json!("shell"));
+        assert_eq!(voiced[1]["chord"], json!({ "root": 7, "quality": "7" }));
+        assert!(voiced[0]["keys"][0]["midi"].is_u64());
+        assert!(voiced[0]["keys"][0]["hand"].is_string());
     }
 
     #[test]
@@ -585,6 +830,109 @@ mod tests {
     }
 
     #[test]
+    fn the_chord_chart_is_read_corrected_and_saved_through_the_commands() {
+        use crate::chart::tests::{band_session, TURNAROUND};
+
+        let app = TestApp::start();
+        app.app
+            .state::<Workspace>()
+            .replace(band_session(&TURNAROUND));
+
+        // The chart needs the recording only: no notes have been found.
+        let view = app
+            .invoke("chord_chart", json!({ "instrument": "alto" }))
+            .unwrap();
+        assert_eq!(view["title"], json!("Changes"));
+        assert_eq!(view["instrument"], json!("alto"));
+        assert_eq!(view["key"], json!("A major"));
+        assert_eq!(view["sounding_key"], json!("C major"));
+        assert_eq!(view["bars_per_line"], json!(4));
+        let bars = view["bars"].as_array().unwrap();
+        assert_eq!(bars.len(), 8);
+        for field in [
+            "number",
+            "start",
+            "end",
+            "chord",
+            "repeats",
+            "sure",
+            "unsure",
+            "alternatives",
+        ] {
+            assert!(!bars[0][field].is_null(), "a bar has no '{field}'");
+        }
+        let chord = &view["chords"][bars[0]["chord"].as_u64().unwrap() as usize];
+        assert_eq!(chord["symbol"], json!("Bm7"));
+        assert_eq!(chord["sounds"], json!("Dm7"));
+        assert_eq!(chord["numeral"], json!("ii7"));
+        assert_eq!(chord["chord"], json!({ "root": 2, "quality": "m7" }));
+        assert!(!chord["keys"][0]["midi"].is_null());
+        assert!(!chord["keys"][0]["hand"].is_null());
+
+        let in_g = app
+            .invoke(
+                "adjust_chart",
+                json!({ "change": { "kind": "key", "key": "G major" }, "instrument": "concert" }),
+            )
+            .unwrap();
+        assert_eq!(in_g["key"], json!("G major"));
+        assert_eq!(in_g["key_worked_out"], json!(false));
+        let moved = app
+            .invoke(
+                "adjust_chart",
+                json!({ "change": { "kind": "move_bar_line", "beats": -1 }, "instrument": "concert" }),
+            )
+            .unwrap();
+        assert_eq!(moved["bar_line_worked_out"], json!(false));
+        for change in [
+            json!({ "kind": "tempo", "bpm": 120 }),
+            json!({ "kind": "beats_per_bar", "beats": 4 }),
+            json!({ "kind": "key", "key": null }),
+            json!({ "kind": "work_out" }),
+        ] {
+            app.invoke(
+                "adjust_chart",
+                json!({ "change": change, "instrument": "concert" }),
+            )
+            .unwrap();
+        }
+        let error = app
+            .invoke(
+                "adjust_chart",
+                json!({ "change": { "kind": "tempo", "bpm": 900 }, "instrument": "concert" }),
+            )
+            .unwrap_err();
+        assert!(error.as_str().unwrap().contains("between 40 and 260"));
+
+        let folder =
+            std::env::temp_dir().join(format!("muse-chart-command-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        let path = folder.join("changes.txt");
+        let said = app
+            .invoke(
+                "export_chart",
+                json!({ "kind": "text", "instrument": "concert", "path": path }),
+            )
+            .unwrap();
+        assert_eq!(said, json!("Saved changes.txt"));
+        assert!(std::fs::read_to_string(&path)
+            .unwrap()
+            .contains("| Dm7   | G7    | Cmaj7 | Am7   |"));
+        std::fs::remove_dir_all(&folder).unwrap();
+
+        let error = app
+            .invoke(
+                "export_chart",
+                json!({ "kind": "midi", "instrument": "concert", "path": "nowhere" }),
+            )
+            .unwrap_err();
+        assert!(error
+            .as_str()
+            .unwrap()
+            .contains("'midi' is not a kind of file"));
+    }
+
+    #[test]
     fn nothing_works_without_a_recording() {
         for (command, arguments) in [
             ("find_notes", json!({})),
@@ -592,6 +940,15 @@ mod tests {
             ("edit_notes", json!({ "change": { "kind": "restore" } })),
             ("adjust_grid", json!({ "change": { "kind": "reset" } })),
             ("lead_sheet", json!({ "instrument": "alto" })),
+            ("chord_chart", json!({ "instrument": "alto" })),
+            (
+                "adjust_chart",
+                json!({ "change": { "kind": "work_out" }, "instrument": "alto" }),
+            ),
+            (
+                "export_chart",
+                json!({ "kind": "text", "instrument": "alto", "path": "nowhere" }),
+            ),
         ] {
             let error = invoke(command, arguments).unwrap_err();
             assert!(
@@ -603,5 +960,21 @@ mod tests {
         }
         let error = invoke("open_recording", json!({ "path": "/no/such/file.mp3" })).unwrap_err();
         assert!(error.as_str().is_some_and(|text| !text.is_empty()));
+    }
+
+    #[test]
+    fn fetch_youtube_refuses_what_is_not_a_video_link() {
+        let error = invoke(
+            "fetch_youtube",
+            json!({ "link": "https://example.com/song" }),
+        )
+        .unwrap_err();
+        assert!(
+            error
+                .as_str()
+                .unwrap()
+                .contains("not a link to a YouTube video"),
+            "{error}"
+        );
     }
 }

@@ -1,20 +1,30 @@
 /*
  * The application shell: the navigation on the left and whichever view it selects.
  *
- * Transcribe finds the notes in a recording, Score shows them as a lead sheet, and Chords is
- * the keyboard and chord tools.
+ * Transcribe opens a recording and finds its notes, Score shows its chords as a chart, a bar
+ * at a time, Chords is the keyboard and chord tools, and Melody shows which notes go well with
+ * each chord of the Chords screen's progression.
  */
-import { startChords } from './chords.js';
+import { currentProgression, openChord, openProgression, startChords, stopChords } from './chords.js';
+import { showMelody, startMelody, stopMelody } from './melody.js';
 import { showScore, startScore, stopScore } from './score.js';
 import * as sound from './sound.js';
-import { startTranscribe, stop as stopTranscribe } from './transcribe.js';
+import { recordingSound, startTranscribe, stop as stopTranscribe } from './transcribe.js';
 
 const START_VIEW = 'chords';
 
+/** The screen shown now. */
+let current = null;
+
 function show(view) {
   // Nothing keeps playing on a screen that is no longer shown.
-  if (view !== 'transcribe') stopTranscribe();
-  if (view !== 'score') stopScore();
+  if (current !== view) {
+    if (current === 'transcribe') stopTranscribe();
+    if (current === 'score') stopScore();
+    if (current === 'chords') stopChords();
+    if (current === 'melody') stopMelody();
+  }
+  current = view;
   for (const item of document.querySelectorAll('.nav-item')) {
     if (item.dataset.view === view) item.setAttribute('aria-current', 'page');
     else item.removeAttribute('aria-current');
@@ -22,8 +32,10 @@ function show(view) {
   for (const panel of document.querySelectorAll('.view')) {
     panel.hidden = panel.id !== `view-${view}`;
   }
-  // The lead sheet is engraved from the transcription as it now stands.
+  // The chart is of whichever recording is open now.
   if (view === 'score') showScore();
+  // The notes are for the progression as it is now.
+  if (view === 'melody') showMelody(currentProgression());
 }
 
 for (const item of document.querySelectorAll('.nav-item')) {
@@ -35,6 +47,19 @@ document.addEventListener('pointerdown', sound.wake, { capture: true });
 document.addEventListener('keydown', sound.wake, { capture: true });
 
 startTranscribe(() => show('score'));
-startScore(() => show('transcribe'));
+startScore({
+  toTranscribe: () => show('transcribe'),
+  toChords: (chord, key) => {
+    show('chords');
+    openChord(chord, key);
+  },
+  toProgression: (sent) => {
+    show('chords');
+    openProgression(sent);
+  },
+  recordingSound,
+});
 startChords();
+startMelody({ toChords: () => show('chords') });
+document.getElementById('to-melody').addEventListener('click', () => show('melody'));
 show(START_VIEW);

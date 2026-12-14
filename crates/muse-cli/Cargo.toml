@@ -10,6 +10,7 @@ name = "muse"
 path = "src/main.rs"
 
 [dependencies]
+muse-analysis = { path = "../muse-analysis" }
 muse-audio = { path = "../muse-audio" }
 muse-theory = { path = "../muse-theory" }
 muse-transcribe = { path = "../muse-transcribe" }

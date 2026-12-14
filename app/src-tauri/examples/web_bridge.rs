@@ -10,7 +10,8 @@
 //! ```
 //!
 //! Then open <http://127.0.0.1:4174/>. A browser cannot show Muse's file dialog, so
-//! "Choose MP3 file" answers with the recording named on the command line.
+//! "Choose MP3 file" answers with the recording named on the command line, and saving a
+//! file writes it to the system's temporary folder.
 //!
 //! It listens on this machine only and handles one request at a time.
 
@@ -104,9 +105,12 @@ fn answer(
             return send(&mut stream, "200 OK", "application/json", &chosen);
         }
         // There is no save dialog here either: exports go to the system's temporary folder.
-        if command == "choose_export_path" {
-            let ending = if body.windows(4).any(|part| part == b"midi") {
+        if command == "choose_export_path" || command == "choose_chart_path" {
+            let holds = |word: &[u8]| body.windows(word.len()).any(|part| part == word);
+            let ending = if holds(b"midi") {
                 "mid"
+            } else if holds(b"text") {
+                "txt"
             } else {
                 "musicxml"
             };

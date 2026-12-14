@@ -1,4 +1,8 @@
-//! What the Score screen does: turn the corrected transcription into a lead sheet.
+//! The corrected transcription as a lead sheet.
+//!
+//! No screen shows this any more: the Score screen now shows the chord chart of the
+//! recording ([`crate::chart`]), which borrows this module's instruments and keys. The lead
+//! sheet's commands are still answered.
 //!
 //! Nothing is kept here. Each time the screen asks, the lead sheet is engraved again from the
 //! notes and the beat as the Transcribe screen last left them ([`crate::transcribe::Session`]),
@@ -9,7 +13,7 @@
 //! The score is held at sounding pitch and written for whichever instrument reads it.
 //! Playback and the keyboard always use the sounding notes.
 //!
-//! Chord symbols are not here yet: nothing works the chords out from a melody.
+//! The lead sheet has no chord symbols; the chords of a recording are in the chart.
 
 use crate::transcribe::{Session, TranscribeError};
 use muse_score::{MelodyNote, Score, ScoreSettings, TICKS_PER_BEAT};
@@ -127,7 +131,7 @@ pub struct LeadSheet {
 }
 
 /// The instruments of the selector with their button labels.
-const INSTRUMENTS: [(Instrument, &str, &str); 5] = [
+pub(crate) const INSTRUMENTS: [(Instrument, &str, &str); 5] = [
     (Instrument::Concert, "concert", "Concert pitch"),
     (Instrument::AltoSax, "alto", "Alto sax (E♭)"),
     (Instrument::TenorSax, "tenor", "Tenor sax (B♭)"),
@@ -135,7 +139,7 @@ const INSTRUMENTS: [(Instrument, &str, &str); 5] = [
     (Instrument::BaritoneSax, "baritone", "Baritone sax (E♭)"),
 ];
 
-fn instrument_named(id: &str) -> Result<Instrument, ScoreError> {
+pub(crate) fn instrument_named(id: &str) -> Result<Instrument, ScoreError> {
     INSTRUMENTS
         .iter()
         .find(|(_, name, _)| *name == id)
@@ -143,14 +147,14 @@ fn instrument_named(id: &str) -> Result<Instrument, ScoreError> {
         .ok_or_else(|| ScoreError::BadValue(format!("'{id}' is not an instrument Muse writes for")))
 }
 
-fn instrument_id(instrument: Instrument) -> &'static str {
+pub(crate) fn instrument_id(instrument: Instrument) -> &'static str {
     INSTRUMENTS
         .iter()
         .find(|(candidate, _, _)| *candidate == instrument)
         .map_or("concert", |(_, id, _)| id)
 }
 
-fn key_named(key: Option<&str>) -> Result<Option<Key>, ScoreError> {
+pub(crate) fn key_named(key: Option<&str>) -> Result<Option<Key>, ScoreError> {
     match key {
         None => Ok(None),
         Some(text) if text.trim().is_empty() => Ok(None),
@@ -163,7 +167,7 @@ fn key_named(key: Option<&str>) -> Result<Option<Key>, ScoreError> {
 
 /// The sounding keys on offer: the twelve major keys and their relative minors, each under
 /// its simplest name.
-fn sounding_keys() -> Vec<Key> {
+pub(crate) fn sounding_keys() -> Vec<Key> {
     let majors = (0..12).map(|semitones| {
         Key::major(muse_theory::PitchClass::new(semitones).flat_name()).simplest()
     });
@@ -283,6 +287,12 @@ pub fn lead_sheet(
 /// `musicxml` or `midi`.
 pub fn export_name(session: &Session, kind: &str) -> Result<String, ScoreError> {
     let ending = ending_of(kind)?;
+    Ok(format!("{}.{ending}", file_title(session, "Lead sheet")))
+}
+
+/// The recording's title as the start of a file name: without the characters a file name
+/// cannot hold, and `fallback` if nothing is left.
+pub(crate) fn file_title(session: &Session, fallback: &str) -> String {
     let title: String = session
         .title()
         .chars()
@@ -292,14 +302,11 @@ pub fn export_name(session: &Session, kind: &str) -> Result<String, ScoreError> 
         })
         .collect();
     let title = title.trim();
-    Ok(format!(
-        "{}.{ending}",
-        if title.is_empty() {
-            "Lead sheet"
-        } else {
-            title
-        }
-    ))
+    if title.is_empty() {
+        fallback.to_string()
+    } else {
+        title.to_string()
+    }
 }
 
 fn ending_of(kind: &str) -> Result<&'static str, ScoreError> {

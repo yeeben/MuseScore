@@ -2,20 +2,37 @@
 //!
 //! The window is a web view showing the files in `app/ui`. Those files draw the screens and
 //! forward input; they hold no music logic. Everything they show comes from the commands in
-//! [`commands`], which in turn call the plain functions in [`chords`], [`transcribe`] and
-//! [`score`].
+//! [`commands`], which in turn call the plain functions in [`chords`], [`transcribe`],
+//! [`chart`] and [`score`].
 //!
 //! Chords is the piano keyboard visualiser, chord identification, the chord builder, a
 //! progression and next-chord suggestions. Transcribe opens an MP3 of an alto saxophone,
 //! shows it as a spectrogram, finds its notes and its beat, and lets both be corrected; its
-//! work is in [`transcribe`]. Score engraves the corrected notes as a lead sheet for the chosen
-//! instrument, plays it with a metronome and saves it as MusicXML, MIDI or PDF; its work is
-//! in [`score`].
+//! work is in [`transcribe`]. Score shows the chords of the open recording as a chart, one
+//! chord to a bar, for the chosen instrument; it follows the recording as it plays and saves
+//! the chart as MusicXML, text or PDF. Its work is in [`chart`].
+//!
+//! Melody shows which notes go well with each chord of the Chords screen's progression, for
+//! the chosen instrument; its work is in [`melody`].
+//!
+//! Transcribe can also fetch the recording from a YouTube link, with the user's own yt-dlp;
+//! see [`youtube`].
+//!
+//! Every screen plays the same piano: keys rendered by [`piano`] from a SoundFont of a real
+//! piano and played by the web view.
+//!
+//! [`score`] engraves the corrected notes as a lead sheet. No screen shows it any more: the
+//! Score screen became the chord chart. Its commands are still answered.
 
+pub mod chart;
 pub mod chords;
 pub mod commands;
+pub mod guitar;
+pub mod melody;
+pub mod piano;
 pub mod score;
 pub mod transcribe;
+pub mod youtube;
 
 /// The handler that answers every command the front end can call.
 ///
@@ -29,8 +46,12 @@ pub fn invoke_handler<R: tauri::Runtime>(
         commands::identify_chord,
         commands::build_chord,
         commands::roman_numerals,
+        commands::voice_progression,
         commands::suggest_chords,
+        commands::melody_choices,
+        commands::guitar_chords,
         commands::choose_recording,
+        commands::fetch_youtube,
         commands::open_recording,
         commands::find_notes,
         commands::make_spectrogram,
@@ -38,10 +59,15 @@ pub fn invoke_handler<R: tauri::Runtime>(
         commands::recording_audio,
         commands::edit_notes,
         commands::adjust_grid,
+        commands::chord_chart,
+        commands::adjust_chart,
+        commands::choose_chart_path,
+        commands::export_chart,
         commands::lead_sheet,
         commands::choose_export_path,
         commands::export_score,
         commands::print_score,
+        commands::piano_note,
     ]
 }
 
@@ -50,6 +76,7 @@ pub fn invoke_handler<R: tauri::Runtime>(
 pub fn prepare<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> {
     builder
         .manage(transcribe::Workspace::default())
+        .manage(piano::PianoState::default())
         .invoke_handler(invoke_handler())
 }
 

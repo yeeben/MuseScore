@@ -1,6 +1,6 @@
 [package]
 name = "muse-analysis"
-description = "Spectrograms of a recording on a pitch axis, for display."
+description = "Spectrograms of a recording on a pitch axis, and the note names and onsets read from them."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

@@ -1,4 +1,4 @@
-//! Spectrograms of a recording, for display.
+//! Spectrograms of a recording, for display and as the evidence for chords and the beat.
 //!
 //! A spectrogram shows time left to right, pitch bottom to top and loudness as brightness.
 //! The one built here has a *pitch axis*: every semitone gets the same number of rows, so a
@@ -17,9 +17,16 @@
 //! 3. For every column (100 a second) the window around that moment is transformed, and each
 //!    row takes the strongest frequency that falls inside it.
 //!
+//! [`note_names`] and [`onset_strength`] read harmony and attacks out of the finished
+//! picture; see the `harmony` module's source for how.
+//!
 //! The result is one byte for each cell, so the screen can recolour it without asking again.
 //! This is the three-window scheme of the design document; a true constant-Q transform could
 //! replace it if the joins between the bands show.
+
+mod harmony;
+
+pub use harmony::{note_names, onset_strength, NoteNames, Profile};
 
 use rustfft::num_complex::Complex32;
 use rustfft::FftPlanner;

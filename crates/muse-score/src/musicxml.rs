@@ -71,7 +71,12 @@ impl Score {
     }
 
     /// What stands at the start of bar 1: key, time, clef, tempo and the swing marking.
-    fn write_opening(&self, xml: &mut String, instrument: Instrument, written_key: &Key) {
+    pub(crate) fn write_opening(
+        &self,
+        xml: &mut String,
+        instrument: Instrument,
+        written_key: &Key,
+    ) {
         xml.push_str("      <attributes>\n");
         let _ = writeln!(xml, "        <divisions>{TICKS_PER_BEAT}</divisions>");
         let mode = match written_key.mode() {
@@ -396,7 +401,7 @@ fn tuplets(items: &[Item]) -> Vec<(bool, bool)> {
 }
 
 /// Writes a chord symbol. `offset` is how far into the note that follows it stands, in ticks.
-fn write_harmony(xml: &mut String, chord: &Chord, offset: u32) {
+pub(crate) fn write_harmony(xml: &mut String, chord: &Chord, offset: u32) {
     let (kind, degrees) = harmony_kind(chord.quality());
     xml.push_str("      <harmony>\n        <root>");
     let root = chord.root();
@@ -485,7 +490,7 @@ fn harmony_kind(quality: Quality) -> (&'static str, &'static [(u8, i8, &'static 
 }
 
 /// Text made safe to put inside an XML element or attribute.
-fn escape(text: &str) -> String {
+pub(crate) fn escape(text: &str) -> String {
     let mut escaped = String::with_capacity(text.len());
     for character in text.chars() {
         match character {

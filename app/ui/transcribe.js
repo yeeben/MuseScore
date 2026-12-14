@@ -40,11 +40,24 @@ const state = {
 
 let onEngrave = null;
 
-/** Sets up the screen. `engrave` is called when the lead sheet is asked for. */
+/** Sets up the screen. `engrave` is called when the chord chart is asked for. */
 export function startTranscribe(engrave) {
   onEngrave = engrave;
   $('tr-choose').addEventListener('click', chooseRecording);
-  $('tr-change').addEventListener('click', chooseRecording);
+  // Changing the recording goes back to the choices: a file, or a YouTube link.
+  $('tr-change').addEventListener('click', () => {
+    stop();
+    showError('');
+    showStage('empty');
+  });
+  $('tr-keep').addEventListener('click', () => {
+    showError('');
+    showStage('review');
+  });
+  $('tr-link-form').addEventListener('submit', (event) => {
+    event.preventDefault();
+    fetchFromYoutube();
+  });
   $('tr-engrave').addEventListener('click', () => {
     stop();
     if (onEngrave) onEngrave();
@@ -110,6 +123,14 @@ export function startTranscribe(engrave) {
   new ResizeObserver(() => draw()).observe(plot);
 }
 
+/**
+ * The sound of the open recording, as sound.playRecording() takes it, or null if none is
+ * open. The Score screen plays the same recording.
+ */
+export function recordingSound() {
+  return state.recording ? state.buffer : null;
+}
+
 /** Stops playback. Called when another screen is shown. */
 export function stop() {
   if (state.playing) {
@@ -135,13 +156,14 @@ function showStage(stage) {
   $('tr-working').hidden = stage !== 'working';
   $('tr-review').hidden = stage !== 'review';
   $('tr-change').hidden = stage !== 'review';
+  $('tr-keep').hidden = stage !== 'empty' || !state.recording;
   $('tr-engrave').hidden = stage !== 'review' || !onEngrave;
 }
 
-function showSteps(done) {
+function showSteps(done, steps) {
   syncList(
     $('tr-steps'),
-    STEPS,
+    steps || STEPS,
     () => h('div', { class: 'step' }, h('span', { class: 'mark' }), h('span', {})),
     (row, label, index) => {
       row.classList.toggle('done', index < done);
@@ -162,6 +184,34 @@ async function chooseRecording() {
     return;
   }
   if (path) await openRecording(path);
+}
+
+/* Fetches the sound of the YouTube video whose link is in the box, then opens it. */
+async function fetchFromYoutube() {
+  if (state.busy) return;
+  const link = $('tr-link').value.trim();
+  if (!link) {
+    $('tr-link').focus();
+    return;
+  }
+  showError('');
+  stop();
+  state.busy = true;
+  $('tr-working-title').textContent = 'Fetching the sound from YouTube';
+  showStage('working');
+  showSteps(0, ['Fetching the sound from YouTube (this can take a minute)', ...STEPS]);
+  let path;
+  try {
+    path = await transcribe.fetchYoutube(link);
+  } catch (error) {
+    showStage('empty');
+    showError(error);
+    return;
+  } finally {
+    state.busy = false;
+  }
+  $('tr-link').value = '';
+  await openRecording(path);
 }
 
 async function openRecording(path) {
@@ -471,6 +521,8 @@ function selectedNote() {
 
 function showTranscription() {
   const transcription = state.transcription;
+  // The piano's keys for every note, fetched now so that playing the notes starts on time.
+  sound.prepare(transcription.notes.map((note) => note.midi), 0.6);
   if (state.selected != null && !selectedNote()) state.selected = null;
   $('tr-summary').textContent = transcription.summary;
   $('tr-tuning').textContent = `Tuned to A = ${transcription.tuning_hz.toFixed(1)} Hz`;
@@ -492,8 +544,6 @@ function showTranscription() {
   $('tr-grid-summary').textContent = rhythm
     ? `${rhythm.summary}.`
     : 'No beat was found: there are too few notes to tell. Bars and note values need one.';
-  $('tr-engrave').disabled = !rhythm;
-  $('tr-engrave').title = rhythm ? '' : 'A lead sheet needs a beat, and none was found.';
 
   showSelection();
   showPosition();

@@ -33,8 +33,18 @@ export const theory = {
   buildChord: (chord, voicing, key) => invoke('build_chord', { chord, voicing, key }),
   /** The symbol and roman numeral of each chord in a key. */
   romanNumerals: (key, chords) => invoke('roman_numerals', { key, chords }),
+  /**
+   * Every chord of a progression laid out on the keyboard, each in its own voicing: a list of
+   * { chord, voicing }, answered in the same order as buildChord answers one chord.
+   */
+  voiceProgression: (key, chords) => invoke('voice_progression', { key, chords }),
   /** Chords that could come next, with the reason for each. */
   suggestChords: (key, progression) => invoke('suggest_chords', { key, progression }),
+  /**
+   * Guitar shapes for the chord on show (or null) and for each chord of the progression, and
+   * the progression as tab.
+   */
+  guitarChords: (key, current, progression) => invoke('guitar_chords', { key, current, progression }),
 };
 
 /*
@@ -45,6 +55,11 @@ export const theory = {
 export const transcribe = {
   /** Shows the file dialog. Answers with the chosen path, or null if it was cancelled. */
   chooseRecording: () => invoke('choose_recording'),
+  /**
+   * Fetches the sound of a YouTube video as an MP3 with yt-dlp, and answers with its path for
+   * openRecording. Rejected with what to do if yt-dlp is missing or the link is not a video.
+   */
+  fetchYoutube: (link) => invoke('fetch_youtube', { link }),
   /** Opens an MP3. Answers with its name, length and sample rate. */
   openRecording: (path) => invoke('open_recording', { path }),
   /** Finds the notes and the beat. */
@@ -62,19 +77,52 @@ export const transcribe = {
 };
 
 /*
- * The Score screen. The lead sheet is engraved afresh from the open transcription each time
- * it is asked for, so it always matches what the Transcribe screen shows.
+ * The Score screen: the chords of the open recording, a bar at a time. Rust keeps the chart
+ * with the recording and works it out the first time it is asked for, which takes a few
+ * seconds for a long recording.
  */
-export const score = {
+export const chart = {
   /**
-   * The lead sheet written for an instrument ('concert', 'alto', 'tenor', 'bflat' or
-   * 'baritone'). `key` is the sounding key, or null to have it worked out from the notes.
+   * The chord chart written for an instrument ('concert', 'alto', 'tenor', 'bflat' or
+   * 'baritone').
    */
-  leadSheet: (instrument, key) => invoke('lead_sheet', { instrument, key }),
-  /** Shows the save dialog for 'musicxml' or 'midi'. Answers with a path or null. */
-  chooseExportPath: (kind) => invoke('choose_export_path', { kind }),
-  /** Saves the lead sheet to a file and answers with a sentence saying so. */
-  exportScore: (kind, instrument, key, path) => invoke('export_score', { kind, instrument, key, path }),
+  chordChart: (instrument) => invoke('chord_chart', { instrument }),
+  /**
+   * Says something about the chart and answers with it worked out again, for example
+   * { kind: 'key', key: 'E♭ major' }, { kind: 'tempo', bpm: 63 },
+   * { kind: 'move_bar_line', beats: 1 }, { kind: 'beats_per_bar', beats: 3 } or
+   * { kind: 'work_out' }.
+   */
+  adjust: (change, instrument) => invoke('adjust_chart', { change, instrument }),
+  /** Shows the save dialog for 'musicxml' or 'text'. Answers with a path or null. */
+  choosePath: (kind) => invoke('choose_chart_path', { kind }),
+  /** Saves the chart to a file and answers with a sentence saying so. */
+  export: (kind, instrument, path) => invoke('export_chart', { kind, instrument, path }),
   /** Opens the system's print dialog, which also saves a PDF. */
   print: () => invoke('print_score'),
+};
+
+/*
+ * The Melody screen: the notes that go well with each chord of a progression, written for an
+ * instrument.
+ */
+export const melody = {
+  /**
+   * For a progression in a key (concert pitch) and an instrument id such as 'alto': each
+   * chord's scale and why, and its twelve notes sorted, with the keys to light. When `loops`
+   * is true the last chord leads back to the first.
+   */
+  choices: (key, chords, loops, instrument) => invoke('melody_choices', { key, chords, loops, instrument }),
+};
+
+/*
+ * The piano every screen plays, and the guitar of the guitar view. Rust renders one note at a
+ * time from a SoundFont of the real instrument; sound.js decodes each note once and keeps it.
+ */
+export const piano = {
+  /**
+   * The sound of one note struck at a MIDI velocity (1 to 127), as the bytes of a WAV file:
+   * the piano's, or the guitar's when `sound` is 'guitar'.
+   */
+  note: (midi, velocity, sound) => invoke('piano_note', { midi, velocity, sound }),
 };
