@@ -50,8 +50,8 @@ fetched when it runs. The first build compiles Tauri and takes a few minutes.
 
 ### Transcribe
 
-1. Press **Choose MP3 file** and pick a recording of an alto saxophone playing alone, or
-   paste a YouTube link and press **Fetch from YouTube** (see below). Muse
+1. Press **Choose MP3 file** and pick a recording of one melody playing alone (Muse listens
+   in an alto saxophone's range; there is no instrument to choose), or paste a YouTube link and press **Fetch from YouTube** (see below). Muse
    reads it, finds the notes and the beat, and draws the spectrogram: time runs left to
    right, pitch bottom to top against a piano keyboard, and loudness is the colour.
 2. Check what was found. Each note is an amber bar, and an unsure note is a dashed outline.
