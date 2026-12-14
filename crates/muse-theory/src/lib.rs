@@ -62,6 +62,7 @@
 
 pub mod chord;
 pub mod error;
+pub mod guitar;
 pub mod identify;
 pub mod interval;
 pub mod key;
@@ -74,6 +75,7 @@ pub mod voicing;
 
 pub use chord::{spell_root, Chord, ChordTone, Degree, Family, FormulaTone, Quality};
 pub use error::ParseError;
+pub use guitar::{guitar_shapes, progression_shapes, GuitarShape};
 pub use identify::{identify, Identification};
 pub use interval::{Interval, IntervalQuality};
 pub use key::{Key, Mode};

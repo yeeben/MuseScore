@@ -27,6 +27,7 @@
 pub mod chart;
 pub mod chords;
 pub mod commands;
+pub mod guitar;
 pub mod melody;
 pub mod piano;
 pub mod score;
@@ -48,6 +49,7 @@ pub fn invoke_handler<R: tauri::Runtime>(
         commands::voice_progression,
         commands::suggest_chords,
         commands::melody_choices,
+        commands::guitar_chords,
         commands::choose_recording,
         commands::fetch_youtube,
         commands::open_recording,

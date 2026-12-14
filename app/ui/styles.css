@@ -545,8 +545,7 @@ code {
 }
 
 .presets {
-  padding-top: 10px;
-  border-top: 1px solid var(--line);
+  margin-top: 8px;
 }
 
 .presets .pill {
@@ -1161,4 +1160,121 @@ input.text {
 
 .moves li.to-guide strong:nth-of-type(2) {
   color: var(--amber-bright);
+}
+
+/* The guitar view of the Chords screen. */
+
+.guitar-area {
+  margin-top: 12px;
+}
+
+.shapes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.shape {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 8px 8px 6px;
+  border: 2px solid var(--line);
+  border-radius: 8px;
+  background: var(--raised);
+  color: var(--text);
+  font: inherit;
+}
+
+.shape.selected {
+  border-color: var(--amber);
+}
+
+.shape-label {
+  font-size: 12px;
+}
+
+.shape-diagram {
+  font-family: ui-monospace, Menlo, monospace;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.chord-box {
+  width: 132px;
+  height: auto;
+}
+
+.chord-box .fret,
+.chord-box .string {
+  stroke: var(--muted);
+  stroke-width: 1;
+}
+
+.chord-box .nut {
+  stroke: var(--text);
+  stroke-width: 4;
+}
+
+.chord-box .dot,
+.chord-box .barre {
+  fill: var(--amber);
+}
+
+.chord-box .dot.root {
+  fill: var(--amber-bright);
+  stroke: var(--text);
+  stroke-width: 1.5;
+}
+
+.chord-box .open {
+  fill: none;
+  stroke: var(--text);
+  stroke-width: 1.5;
+}
+
+.chord-box text {
+  text-anchor: middle;
+  font-size: 11px;
+  fill: var(--text);
+}
+
+.chord-box .finger {
+  fill: var(--background);
+  font-weight: 700;
+}
+
+.chord-box .string-mark {
+  font-size: 13px;
+  fill: var(--muted);
+}
+
+.chord-box .fret-number {
+  text-anchor: end;
+  font-size: 10px;
+  fill: var(--muted);
+}
+
+.chord-box .string-degree {
+  font-size: 9px;
+  fill: var(--muted);
+}
+
+.guitar-tab {
+  margin-top: 12px;
+}
+
+.guitar-tab h3 {
+  margin: 0 0 6px;
+  font-size: 14px;
+}
+
+.tab-line {
+  margin: 0 0 10px;
+  overflow-x: auto;
+  font-family: ui-monospace, Menlo, monospace;
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--text);
 }

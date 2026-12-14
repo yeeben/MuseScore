@@ -14,6 +14,10 @@
  *                with the chord when it is edited or moved, and `label` says where it came
  *                from, such as "bar 9", for chords sent from the Score screen
  *   selected     the id of the chord of the progression being edited, or null
+ *   instrument   'piano' or 'guitar': what the chord on show and the progression are shown
+ *                for. On the guitar the keyboard gives way to chord boxes and the progression
+ *                is also written as tab
+ *   shape        which of the chord on show's guitar shapes is chosen, counting from 0
  *   tempo, beatsPerBar, click, loop, loopFrom, loopTo
  *                how the progression plays: each chord is one bar, and the loop runs from
  *                chord loopFrom to chord loopTo, counting from 1
@@ -24,6 +28,7 @@
  */
 import { theory } from './api.js';
 import { h, syncList } from './dom.js';
+import { drawShapes, drawTab } from './guitar.js';
 import { Keyboard } from './keyboard.js';
 import * as sound from './sound.js';
 
@@ -36,6 +41,8 @@ const AHEAD_SECONDS = 0.25;
 const EVERY_MS = 60;
 /* How far the pointer moves before a press on a chord becomes a drag. */
 const DRAG_PIXELS = 6;
+/* The seconds between strings when a guitar shape is strummed. */
+const STRUM = 0.035;
 
 const state = {
   key: 'C major',
@@ -45,6 +52,8 @@ const state = {
   built: null,
   progression: [],
   selected: null,
+  instrument: 'piano',
+  shape: 0,
   tempo: 120,
   beatsPerBar: 4,
   click: false,
@@ -117,6 +126,20 @@ async function refresh() {
       range === shownRange ? null : theory.keyboard(range),
     ]);
     if (request !== latestRequest) return false;
+    // On the guitar, the shapes for the chord on show and the progression.
+    let guitar = null;
+    if (state.instrument === 'guitar') {
+      const current = built ? shown.chord : shown.readings && shown.readings[0] ? shown.readings[0].chord : null;
+      guitar = await theory.guitarChords(
+        key,
+        current,
+        progression.map((chord) => chord.chord),
+      );
+      if (request !== latestRequest) return false;
+      const symbol = guitar.current ? guitar.current.symbol : null;
+      if (view && view.guitar && view.guitar.current && view.guitar.current.symbol !== symbol) state.shape = 0;
+      state.shape = guitar.current ? Math.min(state.shape, Math.max(0, guitar.current.shapes.length - 1)) : 0;
+    }
     if (built) {
       // Rust falls back to root position when the chord has no such voicing, and the keys
       // it chose are now the ones that are lit.
@@ -134,10 +157,21 @@ async function refresh() {
       // Each chord's keys and names, found by its id.
       steps: new Map(progression.map((chord, index) => [chord.id, steps[index]])),
       suggestions,
+      guitar,
+      // On the guitar, each chord's chosen shape, found by its id.
+      shapes: new Map(
+        guitar
+          ? progression.map((chord, index) => {
+              const entry = guitar.progression[index];
+              return [chord.id, entry && entry.chosen != null ? entry.shapes[entry.chosen] : null];
+            })
+          : [],
+      ),
     };
     // The piano's keys for every chord here, fetched now so that the first time round plays
     // on time.
-    sound.prepare([...state.pressed, ...steps.flatMap(keysOf)], 0.7);
+    const guitarKeys = guitar ? [...view.shapes.values()].flatMap((shape) => (shape ? shape.midi : [])) : [];
+    sound.prepare([...state.pressed, ...steps.flatMap(keysOf), ...guitarKeys, ...currentShapeKeys()], 0.7);
     showError('');
     draw();
     syncPlayback();
@@ -148,8 +182,20 @@ async function refresh() {
   }
 }
 
-/** Plays the keys that are lit. */
+/** The notes of the chosen guitar shape of the chord on show, or none. */
+function currentShapeKeys() {
+  const current = view && view.guitar && view.guitar.current;
+  const shape = current && current.shapes[state.shape];
+  return shape ? shape.midi : [];
+}
+
+/** Plays the keys that are lit, or on the guitar strums the chosen shape. */
 function strike(seconds) {
+  if (state.instrument === 'guitar') {
+    const keys = currentShapeKeys();
+    if (keys.length) sound.chord(keys, sound.now() + 0.02, seconds || 1.4, 0.7, STRUM);
+    return;
+  }
   if (state.pressed.length) sound.chord(state.pressed, sound.now() + 0.02, seconds || 1.4, 0.7);
 }
 
@@ -324,6 +370,15 @@ function loopTo(id) {
 const barSeconds = () => (state.beatsPerBar * 60) / state.tempo;
 const keysOf = (step) => (step ? step.keys.map((key) => key.midi) : []);
 
+/** The notes a chord of the progression plays: its piano keys, or on the guitar its shape. */
+function chordKeys(id) {
+  if (state.instrument === 'guitar' && view.shapes.size) {
+    const shape = view.shapes.get(id);
+    return shape ? shape.midi : [];
+  }
+  return keysOf(view.steps.get(id));
+}
+
 /** The chords looped, as indices from 0, or null when the whole progression plays once. */
 function loopBounds() {
   const count = state.progression.length;
@@ -384,10 +439,10 @@ function stopProgression() {
 
 /* Strikes a slot's chord from `from` to the end of its bar, with the keys it has now. */
 function strikeSlot(slot, from) {
-  const step = view && view.steps.get(slot.id);
-  const keys = keysOf(step);
+  const keys = view ? chordKeys(slot.id) : [];
   slot.keys = keys.join(' ');
-  slot.handle = keys.length ? sound.chord(keys, from, Math.max(0.15, (slot.end - from) * 0.95), 0.7) : null;
+  const spread = state.instrument === 'guitar' ? STRUM : undefined;
+  slot.handle = keys.length ? sound.chord(keys, from, Math.max(0.15, (slot.end - from) * 0.95), 0.7, spread) : null;
 }
 
 function schedule() {
@@ -454,7 +509,7 @@ function syncPlayback() {
       sounding.id = state.progression[index].id;
     }
     sounding.index = index;
-    if (keysOf(view.steps.get(sounding.id)).join(' ') !== sounding.keys) {
+    if (chordKeys(sounding.id).join(' ') !== sounding.keys) {
       if (sounding.handle) sounding.handle.stop();
       strikeSlot(sounding, now + 0.01);
     }
@@ -502,6 +557,12 @@ function showSounding() {
   element('chord-note').textContent = `Playing chord ${indexOf(id) + 1} of ${state.progression.length}.`;
   drawTones(step.tones);
   keyboard.setLit(step.keys);
+  if (state.instrument === 'guitar' && view.guitar) {
+    const index = indexOf(id);
+    const entry = view.guitar.progression[index];
+    drawShapes(element('guitar-shapes'), entry, entry ? entry.chosen : null, () => {});
+    element('guitar-note').textContent = entry && entry.chosen != null ? `Playing ${entry.symbol}: ${entry.shapes[entry.chosen].label.toLowerCase()}.` : '';
+  }
 }
 
 /* ---------- Drawing ---------- */
@@ -569,6 +630,7 @@ function draw() {
   const shown = view.built || top || view.identified;
   const selected = selectedIndex();
   const editing = selected >= 0;
+  const guitarMode = state.instrument === 'guitar';
 
   // The chord on the keys.
   element('chord-name').textContent = top ? top.symbol : '—';
@@ -576,13 +638,14 @@ function draw() {
   element('chord-note').textContent = readingNote();
   drawTones(shown.tones);
   keyboard.setLit(shown.keys);
+  drawGuitar();
   const hasHands = shown.keys.some((label) => label.hand);
   element('key-hint').textContent = playing
     ? 'The keys show the chord that is sounding.'
     : hasHands
       ? 'Blue keys are the left hand, amber the right.'
       : 'Click keys to toggle notes. The name updates as you go.';
-  element('play-keys').disabled = state.pressed.length === 0;
+  element('play-keys').disabled = guitarMode ? currentShapeKeys().length === 0 : state.pressed.length === 0;
   element('add-current').disabled = !top;
   element('add-current').textContent = editing ? `Insert after chord ${selected + 1}` : 'Add to progression';
   element('replace-selected').hidden = !editing;
@@ -695,6 +758,36 @@ function draw() {
   );
 
   if (playing) showSounding();
+}
+
+/** Shows the keyboard or the guitar, and on the guitar the chord boxes and the tab. */
+function drawGuitar() {
+  const guitarMode = state.instrument === 'guitar';
+  element('show-piano').setAttribute('aria-pressed', String(!guitarMode));
+  element('show-guitar').setAttribute('aria-pressed', String(guitarMode));
+  for (const id of ['keyboard-area', 'clear-keys', 'range-picker', 'key-hint', 'voicing-pills', 'voicing-note']) {
+    element(id).hidden = guitarMode;
+  }
+  element('guitar-area').hidden = !guitarMode;
+  element('guitar-builder-note').hidden = !guitarMode;
+  const guitar = guitarMode ? view.guitar : null;
+  element('guitar-tab-area').hidden = !guitar || guitar.tab.length === 0;
+  if (!guitar) return;
+  drawTab(element('guitar-tab'), guitar.tab);
+  // While the progression plays, the boxes show the chord that is sounding (showSounding()).
+  if (playing && playing.shownId != null) return;
+  const current = guitar.current;
+  drawShapes(element('guitar-shapes'), current, state.shape, (index) => {
+    state.shape = index;
+    drawGuitar();
+    element('play-keys').disabled = currentShapeKeys().length === 0;
+    strike(1.8);
+  });
+  element('guitar-note').textContent = !current
+    ? 'Build a chord below, or choose one of the progression, to see how to play it.'
+    : current.shapes.length
+      ? `Ways to play ${current.symbol}, from the bottom of the neck up. The numbers are fingers, 1 for the first finger; a bar is the first finger laid across the strings. Click one to hear it.`
+      : `No guitar shape found for ${current.symbol}.`;
 }
 
 function drawProgression() {
@@ -856,6 +949,13 @@ export function startChords() {
   for (const range of ['middle', 'full']) {
     element(`range-${range}`).addEventListener('click', () => {
       state.range = range;
+      refresh();
+    });
+  }
+  for (const instrument of ['piano', 'guitar']) {
+    element(`show-${instrument}`).addEventListener('click', () => {
+      if (state.instrument === instrument) return;
+      state.instrument = instrument;
       refresh();
     });
   }

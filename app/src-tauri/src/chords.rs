@@ -471,62 +471,175 @@ pub fn chord_options(key: &str, chord: Option<&ChordRef>) -> Result<ChordOptions
     })
 }
 
-/// Well-known progressions in a key: a ii–V–I, a turnaround and a twelve-bar blues.
+/// Well-known progressions in a key, one chord a bar: jazz cadences and turnarounds, blues,
+/// and the common pop and classical patterns.
 fn presets(key: &Key) -> Vec<Preset> {
     let sevenths = key.diatonic_sevenths();
+    let tonic = key.tonic();
     // The seventh chord the key has on a scale degree, counting from 1.
     let on = |degree: usize| sevenths[degree - 1];
-    // A dominant seventh on a scale degree, whatever the key has there.
-    let dominant_on = |degree: usize| Chord::new(sevenths[degree - 1].root(), Quality::Dominant7);
-
-    let (two_five_one, blues_label, blues) = match key.mode() {
-        Mode::Major => (
-            "ii–V–I",
-            "Jazz blues",
-            [
-                dominant_on(1),
-                dominant_on(4),
-                dominant_on(1),
-                dominant_on(1),
-                dominant_on(4),
-                dominant_on(4),
-                dominant_on(1),
-                dominant_on(6),
-                on(2),
-                on(5),
-                dominant_on(1),
-                on(5),
-            ],
-        ),
-        Mode::Minor => (
-            "ii–V–i",
-            "Minor blues",
-            [
-                on(1),
-                on(4),
-                on(1),
-                on(1),
-                on(4),
-                on(4),
-                on(1),
-                on(1),
-                dominant_on(6),
-                on(5),
-                on(1),
-                on(5),
-            ],
-        ),
+    // The triad under it: the pop and classical patterns use plain triads.
+    let triad = |degree: usize| {
+        let seventh = sevenths[degree - 1];
+        let quality = match seventh.quality() {
+            Quality::Minor7 => Quality::Minor,
+            Quality::HalfDiminished7 => Quality::Diminished,
+            _ => Quality::Major,
+        };
+        Chord::new(seventh.root(), quality)
+    };
+    // A chord of any quality on a scale degree, whatever the key has there.
+    let with = |degree: usize, quality: Quality| Chord::new(sevenths[degree - 1].root(), quality);
+    let dominant_on = |degree: usize| with(degree, Quality::Dominant7);
+    // A dominant seventh a number of letters and half steps above the tonic: ♭II7, ♭VII7.
+    let dominant_above = |steps: i32, semitones: i32| {
+        Chord::new(tonic.shifted(steps, semitones), Quality::Dominant7)
     };
 
     let preset = |label: &str, chords: &[Chord]| Preset {
         label: label.to_string(),
         chords: chords.iter().map(ChordRef::of).collect(),
     };
-    vec![
-        preset(two_five_one, &[on(2), on(5), on(1)]),
-        preset("Turnaround", &[on(1), on(6), on(2), on(5)]),
-        preset(blues_label, &blues),
-    ]
+    match key.mode() {
+        Mode::Major => vec![
+            preset("ii–V–I", &[on(2), on(5), on(1)]),
+            preset("Turnaround", &[on(1), on(6), on(2), on(5)]),
+            preset(
+                "Tritone turnaround",
+                &[on(1), dominant_on(6), on(2), dominant_above(1, 1)],
+            ),
+            preset(
+                "Backdoor ii–V",
+                &[with(4, Quality::Minor7), dominant_above(6, 10), on(1)],
+            ),
+            preset(
+                "Circle of fifths",
+                &[
+                    on(2),
+                    on(5),
+                    on(1),
+                    on(4),
+                    on(7),
+                    dominant_on(3),
+                    on(6),
+                    on(6),
+                ],
+            ),
+            preset(
+                "Rhythm changes",
+                &[
+                    on(1),
+                    dominant_on(6),
+                    on(2),
+                    on(5),
+                    on(3),
+                    dominant_on(6),
+                    on(2),
+                    on(5),
+                    with(5, Quality::Minor7),
+                    dominant_on(1),
+                    on(4),
+                    dominant_above(6, 10),
+                    on(3),
+                    dominant_on(6),
+                    on(2),
+                    on(5),
+                ],
+            ),
+            preset(
+                "Jazz blues",
+                &[
+                    dominant_on(1),
+                    dominant_on(4),
+                    dominant_on(1),
+                    dominant_on(1),
+                    dominant_on(4),
+                    dominant_on(4),
+                    dominant_on(1),
+                    dominant_on(6),
+                    on(2),
+                    on(5),
+                    dominant_on(1),
+                    on(5),
+                ],
+            ),
+            preset(
+                "Twelve-bar blues",
+                &[
+                    dominant_on(1),
+                    dominant_on(1),
+                    dominant_on(1),
+                    dominant_on(1),
+                    dominant_on(4),
+                    dominant_on(4),
+                    dominant_on(1),
+                    dominant_on(1),
+                    dominant_on(5),
+                    dominant_on(4),
+                    dominant_on(1),
+                    dominant_on(5),
+                ],
+            ),
+            preset("I–V–vi–IV", &[triad(1), triad(5), triad(6), triad(4)]),
+            preset("I–vi–IV–V", &[triad(1), triad(6), triad(4), triad(5)]),
+            preset(
+                "Canon",
+                &[
+                    triad(1),
+                    triad(5),
+                    triad(6),
+                    triad(3),
+                    triad(4),
+                    triad(1),
+                    triad(4),
+                    triad(5),
+                ],
+            ),
+        ],
+        Mode::Minor => vec![
+            preset("ii–V–i", &[on(2), on(5), on(1)]),
+            preset("Minor turnaround", &[on(1), on(6), on(2), on(5)]),
+            preset(
+                "Line cliché",
+                &[
+                    with(1, Quality::Minor),
+                    with(1, Quality::MinorMajor7),
+                    on(1),
+                    with(1, Quality::MinorSixth),
+                ],
+            ),
+            preset(
+                "Circle of fifths",
+                &[on(4), on(7), on(3), on(6), on(2), on(5), on(1), on(1)],
+            ),
+            preset(
+                "Minor blues",
+                &[
+                    on(1),
+                    on(4),
+                    on(1),
+                    on(1),
+                    on(4),
+                    on(4),
+                    on(1),
+                    on(1),
+                    dominant_on(6),
+                    on(5),
+                    on(1),
+                    on(5),
+                ],
+            ),
+            preset(
+                "Andalusian",
+                &[triad(1), triad(7), triad(6), dominant_on(5)],
+            ),
+            preset("i–♭VI–♭III–♭VII", &[triad(1), triad(6), triad(3), triad(7)]),
+            preset(
+                "i–iv–v",
+                &[triad(1), triad(4), with(5, Quality::Minor), triad(1)],
+            ),
+        ],
+    }
 }
 
 /// Names the chord made by a set of keys, given as MIDI note numbers.
@@ -1248,15 +1361,34 @@ mod tests {
         assert_eq!(names("C major", 0), "ii–V–I: Dm7 G7 Cmaj7");
         assert_eq!(names("E♭ major", 0), "ii–V–I: Fm7 B♭7 E♭maj7");
         assert_eq!(names("E♭ major", 1), "Turnaround: E♭maj7 Cm7 Fm7 B♭7");
+        assert_eq!(names("C major", 2), "Tritone turnaround: Cmaj7 A7 Dm7 D♭7");
+        assert_eq!(names("C major", 3), "Backdoor ii–V: Fm7 B♭7 Cmaj7");
         assert_eq!(
-            names("F major", 2),
+            names("C major", 4),
+            "Circle of fifths: Dm7 G7 Cmaj7 Fmaj7 Bm7♭5 E7 Am7 Am7"
+        );
+        assert_eq!(
+            names("B♭ major", 5),
+            "Rhythm changes: B♭maj7 G7 Cm7 F7 Dm7 G7 Cm7 F7 Fm7 B♭7 E♭maj7 A♭7 Dm7 G7 Cm7 F7"
+        );
+        assert_eq!(
+            names("F major", 6),
             "Jazz blues: F7 B♭7 F7 F7 B♭7 B♭7 F7 D7 Gm7 C7 F7 C7"
         );
-        assert_eq!(names("C minor", 0), "ii–V–i: Dm7♭5 G7 Cm7");
         assert_eq!(
-            names("C minor", 2),
+            names("G major", 7),
+            "Twelve-bar blues: G7 G7 G7 G7 C7 C7 G7 G7 D7 C7 G7 D7"
+        );
+        assert_eq!(names("C major", 8), "I–V–vi–IV: C G Am F");
+        assert_eq!(names("D major", 10), "Canon: D A Bm F♯m G D G A");
+        assert_eq!(names("C minor", 0), "ii–V–i: Dm7♭5 G7 Cm7");
+        assert_eq!(names("C minor", 2), "Line cliché: Cm CmMaj7 Cm7 Cm6");
+        assert_eq!(
+            names("C minor", 4),
             "Minor blues: Cm7 Fm7 Cm7 Cm7 Fm7 Fm7 Cm7 Cm7 A♭7 G7 Cm7 G7"
         );
+        assert_eq!(names("A minor", 5), "Andalusian: Am G F E7");
+        assert_eq!(names("C minor", 6), "i–♭VI–♭III–♭VII: Cm A♭ E♭ B♭");
     }
 
     #[test]

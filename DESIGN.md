@@ -428,9 +428,9 @@ offers sixteen qualities, jazz chords first; identification knows every quality 
 rootless voicing or shell is given to the left hand, and the two-hand voicing puts the root and
 seventh in the left hand and every other chord tone in the right. A voicing the chord does not
 have (a shell of a triad) is greyed out. A chord is in root position unless another voicing
-is chosen, on the Chords screen and on the Score screen's keyboard. Three progressions can be
-started from: a ii–V–I, a
-turnaround and a twelve-bar jazz blues. The key selector offers the twelve major keys; minor
+is chosen, on the Chords screen and on the Score screen's keyboard. Eleven progressions can be
+started from in a major key and eight in a minor key (listed in the README), in a panel of
+their own below the chord builder. The key selector offers the twelve major keys; minor
 keys work in the commands but have no button yet.
 
 **The piano (built 2026-12-13).** Every screen plays a sampled piano: FreePats' "Upright
@@ -588,6 +588,29 @@ one, so the tempo, beats a chord, click and loop are the ones set there and the 
 piano chords sound the same; the player tells the Melody screen each chord as it starts and the
 screen selects that card. There is still no melody played and no rhythm suggested. The half
 step below a chord tone keeps a white key's own name (F under F♯, not E♯).
+
+### 5.9 Guitar shapes and tab
+
+**Decision (2026-12-13).** The Chords screen can show its chords for guitar instead of piano:
+a Piano/Guitar switch replaces the keyboard with chord boxes for the chord on show and adds
+the progression as tab. Standard tuning only, for now.
+
+**As built (2026-12-13).** `muse_theory::guitar` searches the neck, four frets at a time, for
+every set of frets whose lowest note is the chord's bass, that holds every tone the chord
+cannot do without (its formula's non-optional tones; when no shape holds them all, the root,
+third, seventh and altered tones) and sounds nothing else, on four strings or more with at
+most one string left out in between. Fingers are given from the lowest fret up, the first
+finger laid across the strings at the lowest fret as a barre when every string between is
+pressed there or higher; a shape needing a fifth finger is dropped. Open strings are used
+only when nothing above the fourth fret is pressed. Each shape is scored (more strings, every
+tone held, fewer fingers, a small stretch, no gap) and the best at each place on the neck,
+two frets apart, are kept, five at most, so C comes out as x32010 first, F as 133211, and
+higher shapes after. For a progression a dynamic search picks one shape a chord, weighing each
+shape's score against how far the hand moves, and the tab writes those shapes four chords to
+a line. The `guitar_chords` command spells everything for the key; the web view only draws
+the boxes (SVG) and prints the tab. Playing strums the shape's notes on the piano, a string
+every 35 ms. Not done yet: other tunings, a capo, choosing a progression chord's shape by
+hand, guitar on the Score and Melody screens, and a guitar sound.
 
 ---
 

@@ -40,6 +40,11 @@ export const theory = {
   voiceProgression: (key, chords) => invoke('voice_progression', { key, chords }),
   /** Chords that could come next, with the reason for each. */
   suggestChords: (key, progression) => invoke('suggest_chords', { key, progression }),
+  /**
+   * Guitar shapes for the chord on show (or null) and for each chord of the progression, and
+   * the progression as tab.
+   */
+  guitarChords: (key, current, progression) => invoke('guitar_chords', { key, current, progression }),
 };
 
 /*

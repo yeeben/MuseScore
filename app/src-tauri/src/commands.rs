@@ -1,8 +1,8 @@
 //! The Tauri commands: what the front end can call with `invoke`.
 //!
 //! Each command hands straight over to a function in [`crate::chords`], [`crate::transcribe`],
-//! [`crate::chart`], [`crate::score`], [`crate::melody`], [`crate::piano`] or
-//! [`crate::youtube`], which is where the work and its documentation are.
+//! [`crate::chart`], [`crate::score`], [`crate::melody`], [`crate::guitar`], [`crate::piano`]
+//! or [`crate::youtube`], which is where the work and its documentation are.
 //! The only thing added here is that an error crosses to the front end as its message, a
 //! plain sentence the screen can show.
 //!
@@ -14,6 +14,7 @@ use crate::chords::{
     self, BuiltChord, ChordOptions, ChordRef, Identified, NamedChord, PianoKey, ProgressionChord,
     Suggested,
 };
+use crate::guitar::{self, GuitarView};
 use crate::melody::{self, MelodyView};
 use crate::piano::{self, PianoState};
 use crate::score::{self, LeadSheet};
@@ -330,6 +331,16 @@ pub fn export_chart(
 }
 
 /// The notes that go well with each chord of a progression, written for an instrument. See
+/// [`guitar::guitar_chords`].
+#[tauri::command]
+pub fn guitar_chords(
+    key: String,
+    current: Option<ChordRef>,
+    progression: Vec<ChordRef>,
+) -> Result<GuitarView, String> {
+    guitar::guitar_chords(&key, current.as_ref(), &progression).map_err(|error| error.to_string())
+}
+
 /// [`melody::melody_choices`].
 #[tauri::command]
 pub fn melody_choices(

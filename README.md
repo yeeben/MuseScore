@@ -16,7 +16,7 @@ application with its core written in Rust.
 
 | Part | State |
 |------|-------|
-| **Chords screen**: name the chord on the keyboard, build chords in a voicing, collect a progression, see what could come next | Built |
+| **Chords screen**: name the chord on the keyboard, build chords in a voicing, collect a progression, see what could come next, and show it all for guitar as chord boxes and tab | Built |
 | **Melody screen**: which notes go well with each chord of the progression, sorted into chord tones, tensions and notes to use with care, with the scale that fits and why, for your instrument, how to move into the next chord, and playing along with each chord's notes lit as it sounds | Built |
 | **Transcribe screen**: an MP3 as a spectrogram with the detected notes and the beat drawn on it, and both can be corrected | Built for alto saxophone |
 | **Score screen**: the chords of the open recording as a chart, one chord to a bar, for any of five instruments, following the recording as it plays, with loop and export | Built |
@@ -125,8 +125,12 @@ recording takes a few seconds. It is the same reading `muse chords` prints.
 - Build a chord from a root, a quality and a voicing (inversions, shell, rootless A and B, two
   hands), shown with the left hand in blue and the right in amber.
 - Collect a progression with roman numerals: add the chord on the keys, pick a suggestion,
-  start from a ii–V–I, a turnaround or a jazz blues, or press **Send to Chords** on the Score
-  screen to bring over the chart's looped bars (or all of it).
+  start from a well-known progression, or press **Send to Chords** on the Score screen to
+  bring over the chart's looped bars (or all of it). **Start from a progression**, below the
+  chord builder, offers in a major key the ii–V–I, turnaround, tritone turnaround, backdoor
+  ii–V, circle of fifths, rhythm changes, jazz and twelve-bar blues, I–V–vi–IV, I–vi–IV–V and
+  the Canon; in a minor key the ii–V–i, minor turnaround, line cliché, circle of fifths, minor
+  blues, Andalusian cadence, i–♭VI–♭III–♭VII and i–iv–v.
 - **Edit any chord:** click it to select it, then change it with the builder, **Replace** it
   with the chord on the keys, **Insert after** it, or **Remove** it. Drag chords to reorder
   them. With a chord selected, the arrow keys move along, Alt and an arrow moves the chord,
@@ -137,6 +141,12 @@ recording takes a few seconds. It is the same reading `muse chords` prints.
 - See what could come next, after the selected chord or the last one, with the reason for
   each suggestion.
 - Press **Notes for a melody** to see which notes go well with each chord (see Melody below).
+- **Guitar:** press **Guitar** at the top right. The keyboard gives way to chord boxes for the
+  chord on show: up to five ways to play it, from the open position up the neck, each with
+  its fingers (1 is the first finger), barre, open and unplayed strings, and the note and chord
+  tone under every string. Click a box to choose it and hear it strummed. The progression is
+  written as tab underneath, one shape a chord, picked so the hand moves as little as it can,
+  and **Play** strums those shapes. The sound is still the piano. **Piano** switches back.
 
 ### Melody
 

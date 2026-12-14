@@ -292,17 +292,18 @@ export function note(midi, when, seconds, velocity) {
 }
 
 /**
- * Plays notes together, rolled very slightly from the bottom, as a hand would. Answers with
- * { stop() }, which silences this chord and nothing else.
+ * Plays notes together, rolled very slightly from the bottom, as a hand would; `spread` is
+ * the seconds between one note and the next, wider for a strum. Answers with { stop() },
+ * which silences this chord and nothing else.
  */
-export function chord(midis, when, seconds, velocity) {
+export function chord(midis, when, seconds, velocity, spread) {
   const e = live();
   if (!e) return { stop() {} };
   const group = e.group();
   // Every note of the chord is struck with the same weight, so that all sound alike; the
   // lowest is a little louder.
   midis.slice().sort((a, b) => a - b).forEach((midi, i) => {
-    e.note(midi, when + i * 0.012, seconds, velocity == null ? 0.7 : velocity, group.level, i ? 0.92 : 1);
+    e.note(midi, when + i * (spread == null ? 0.012 : spread), seconds, velocity == null ? 0.7 : velocity, group.level, i ? 0.92 : 1);
   });
   return { stop: group.stop };
 }
