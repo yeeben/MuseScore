@@ -48,6 +48,7 @@ pub fn invoke_handler<R: tauri::Runtime>(
         commands::roman_numerals,
         commands::voice_progression,
         commands::suggest_chords,
+        commands::backing,
         commands::melody_choices,
         commands::guitar_chords,
         commands::choose_recording,

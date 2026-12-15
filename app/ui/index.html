@@ -71,6 +71,22 @@
                   <button type="button" class="pill small" id="tr-range" aria-pressed="false">All pitches</button>
                 </span>
               </div>
+              <div class="actions" id="tr-practice">
+                <span class="pill-row" role="group" aria-label="Speed" id="tr-speeds">
+                  <span class="muted">Speed</span>
+                  <button type="button" class="pill small" data-speed="1" aria-pressed="true">100%</button>
+                  <button type="button" class="pill small" data-speed="0.9" aria-pressed="false">90%</button>
+                  <button type="button" class="pill small" data-speed="0.75" aria-pressed="false">75%</button>
+                  <button type="button" class="pill small" data-speed="0.6" aria-pressed="false">60%</button>
+                  <button type="button" class="pill small" data-speed="0.5" aria-pressed="false">50%</button>
+                </span>
+                <span class="pill-row" role="group" aria-label="Loop">
+                  <span class="muted">Loop</span>
+                  <button type="button" class="pill small" id="tr-loop-bar">This bar</button>
+                  <button type="button" class="pill small" id="tr-loop-clear" hidden>Stop looping</button>
+                  <span class="muted" id="tr-loop-label">Shift-drag across the picture to mark a passage.</span>
+                </span>
+              </div>
               <div class="spectro">
                 <canvas class="spectro-keys" id="tr-keys" aria-hidden="true"></canvas>
                 <div class="spectro-plot" id="tr-plot" tabindex="0" role="img" aria-label="Spectrogram: time runs left to right and pitch bottom to top. Detected notes are drawn as bars.">
@@ -78,7 +94,7 @@
                   <canvas id="tr-overlay"></canvas>
                 </div>
               </div>
-              <div class="muted readout" id="tr-readout">Point at the picture to read the time, note and level. Scroll to move, pinch or Ctrl-scroll to zoom, drag to pan.</div>
+              <div class="muted readout" id="tr-readout">Point at the picture to read the time, note and level. Scroll to move, pinch or Ctrl-scroll to zoom, drag to pan, Shift-drag to loop a passage.</div>
               <div class="actions grid-controls" id="tr-grid">
                 <strong>Beat grid</strong>
                 <span class="stepper">
@@ -339,6 +355,13 @@
                   </span>
                   <label class="check"><input type="checkbox" id="progression-click"> Click</label>
                 </div>
+                <div class="pill-row" role="group" aria-label="Band" id="progression-band">
+                  <span class="muted">Band</span>
+                  <button type="button" class="pill small" data-band="off" aria-pressed="true">Off</button>
+                  <button type="button" class="pill small" data-band="swing" aria-pressed="false">Swing</button>
+                  <button type="button" class="pill small" data-band="straight" aria-pressed="false">Straight</button>
+                  <button type="button" class="pill small" data-band="ballad" aria-pressed="false">Ballad</button>
+                </div>
                 <div class="pill-row">
                   <label class="check"><input type="checkbox" id="progression-loop"> Loop chords</label>
                   <span class="stepper">
@@ -347,7 +370,7 @@
                     <input type="number" class="number" id="progression-loop-to" min="1" value="4" aria-label="Last chord of the loop">
                   </span>
                 </div>
-                <p class="muted small-print">Click a chord to change it with the buttons on the left, and click it again to let go. Drag a chord to move it. Shift-click another chord to loop from the selected one to it. With a chord selected, the arrow keys move along, Alt and an arrow moves the chord, and Delete removes it.</p>
+                <p class="muted small-print">Click a chord to change it with the buttons on the left, and click it again to let go. Drag a chord to move it. Shift-click another chord to loop from the selected one to it. With a band on, Play adds bass and drums, and the chords are played in the band's rhythm, to practise over. With a chord selected, the arrow keys move along, Alt and an arrow moves the chord, and Delete removes it.</p>
               </div>
             </section>
           </aside>

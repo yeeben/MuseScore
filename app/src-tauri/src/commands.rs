@@ -11,8 +11,8 @@
 
 use crate::chart::{self, ChartChange, ChartView};
 use crate::chords::{
-    self, BuiltChord, ChordOptions, ChordRef, Identified, NamedChord, PianoKey, ProgressionChord,
-    Suggested,
+    self, BandHit, BuiltChord, ChordOptions, ChordRef, Identified, NamedChord, PianoKey,
+    ProgressionChord, Suggested,
 };
 use crate::guitar::{self, GuitarView};
 use crate::melody::{self, MelodyView};
@@ -78,6 +78,18 @@ pub fn voice_progression(
 #[tauri::command]
 pub fn suggest_chords(key: String, progression: Vec<ChordRef>) -> Result<Vec<Suggested>, String> {
     chords::suggest_chords(&key, &progression).map_err(|error| error.to_string())
+}
+
+/// What the practice band plays for each chord of a progression. See [`chords::backing`].
+#[tauri::command]
+pub fn backing(
+    key: String,
+    chords: Vec<ChordRef>,
+    next: Vec<Option<usize>>,
+    beats_per_bar: u8,
+    style: String,
+) -> Result<Vec<Vec<Vec<BandHit>>>, String> {
+    chords::backing(&key, &chords, &next, beats_per_bar, &style).map_err(|error| error.to_string())
 }
 
 /// Asks the user to pick an MP3 and answers with its path, or nothing if they cancelled.
@@ -157,11 +169,15 @@ pub fn spectrogram_cells(workspace: State<'_, Workspace>) -> Result<Response, St
         .map_err(|error| error.to_string())
 }
 
-/// The recording's sound as raw 16-bit samples, for playing back. See [`Session::audio`].
+/// The recording's sound as raw 16-bit samples, for playing back: at its own speed, or at
+/// `speed` (0.5 is half speed) with the same pitch. See [`Session::audio_at`].
 #[tauri::command(async)]
-pub fn recording_audio(workspace: State<'_, Workspace>) -> Result<Response, String> {
+pub fn recording_audio(
+    workspace: State<'_, Workspace>,
+    speed: Option<f64>,
+) -> Result<Response, String> {
     workspace
-        .with(|session| Ok(session.audio()))
+        .with(|session| Ok(session.audio_at(speed.unwrap_or(1.0))))
         .map(Response::new)
         .map_err(|error| error.to_string())
 }
@@ -511,6 +527,38 @@ mod tests {
             )
             .unwrap_err();
         assert!(no_sound.as_str().unwrap().contains("banjo"), "{no_sound}");
+    }
+
+    #[test]
+    fn backing_answers_with_each_chords_bars() {
+        let band = invoke(
+            "backing",
+            json!({
+                "key": "C major",
+                "chords": [{ "root": 2, "quality": "m7" }, { "root": 7, "quality": "7" }],
+                "next": [1, null],
+                "beatsPerBar": 4,
+                "style": "swing",
+            }),
+        )
+        .unwrap();
+        let bars = band.as_array().unwrap();
+        assert_eq!(bars.len(), 2);
+        assert_eq!(bars[0].as_array().unwrap().len(), 4);
+        let first = &bars[0][0][0];
+        assert_eq!(first["beat"], json!(0.0));
+        let bass: Vec<&Value> = bars[0][0]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|hit| hit["part"] == "bass")
+            .collect();
+        assert_eq!(bass[0]["midi"], json!(38));
+        let refused = invoke(
+            "backing",
+            json!({ "key": "C major", "chords": [], "next": [], "beatsPerBar": 4, "style": "polka" }),
+        );
+        assert!(refused.unwrap_err().as_str().unwrap().contains("polka"));
     }
 
     #[test]

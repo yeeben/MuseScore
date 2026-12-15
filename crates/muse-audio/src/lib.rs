@@ -4,8 +4,10 @@
 //! turned into one channel of plain samples at the file's own sample rate, which is what the
 //! note detectors and the spectrogram work from.
 //!
-//! Playback, the sampler and the metronome also belong in this crate (see the design document)
-//! and are not written yet.
+//! It also slows a recording down without lowering its pitch, for practising along with it:
+//! [`stretch::slow_down`].
+
+pub mod stretch;
 
 use std::fmt;
 use std::fs::File;

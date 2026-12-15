@@ -41,6 +41,11 @@ export const theory = {
   /** Chords that could come next, with the reason for each. */
   suggestChords: (key, progression) => invoke('suggest_chords', { key, progression }),
   /**
+   * What the practice band plays: for each chord, versions of its bar, each a list of
+   * { part, beat, beats, midi, velocity }. `next[i]` is the index of the chord after chord i.
+   */
+  backing: (key, chords, next, beatsPerBar, style) => invoke('backing', { key, chords, next, beatsPerBar, style }),
+  /**
    * Guitar shapes for the chord on show (or null) and for each chord of the progression, and
    * the progression as tab.
    */
@@ -69,7 +74,7 @@ export const transcribe = {
   /** The spectrogram's cells: an ArrayBuffer, column after column, lowest row first. */
   spectrogramCells: () => invoke('spectrogram_cells'),
   /** The sound: an ArrayBuffer of 16-bit samples, one channel. */
-  recordingAudio: () => invoke('recording_audio'),
+  recordingAudio: (speed) => invoke('recording_audio', { speed: speed || 1 }),
   /** Corrects the notes, for example { kind: 'delete', id: 3 }. */
   editNotes: (change) => invoke('edit_notes', { change }),
   /** Corrects the beat, for example { kind: 'tempo', bpm: 132 }. */

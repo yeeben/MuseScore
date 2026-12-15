@@ -21,6 +21,9 @@
  *   tempo, beatsPerBar, click, loop, loopFrom, loopTo
  *                how the progression plays: each chord is one bar, and the loop runs from
  *                chord loopFrom to chord loopTo, counting from 1
+ *   band         'off', or the style of the practice band that plays along: 'swing',
+ *                'straight' or 'ballad'. Rust arranges each chord's bar (theory.backing):
+ *                the bass's notes, when the chord is struck, and the drums
  *
  * After any change, refresh() asks Rust for everything the screen shows, including the keys
  * of every chord of the progression, and redraws. While the progression plays, the playing
@@ -60,6 +63,7 @@ const state = {
   loop: false,
   loopFrom: 1,
   loopTo: 4,
+  band: 'off',
 };
 
 /** The last answers from Rust: { options, built, identified, steps, suggestions }. */
@@ -125,6 +129,18 @@ async function refresh() {
       ),
       range === shownRange ? null : theory.keyboard(range),
     ]);
+    // The band's part, each chord's bar leading into the chord that follows it as it plays.
+    const band =
+      state.band === 'off' || !progression.length
+        ? null
+        : await theory.backing(
+            key,
+            progression.map((chord) => chord.chord),
+            progression.map((_, index) => after(index)),
+            state.beatsPerBar,
+            state.band,
+          );
+    if (request !== latestRequest) return false;
     if (request !== latestRequest) return false;
     // On the guitar, the shapes for the chord on show and the progression.
     let guitar = null;
@@ -158,6 +174,8 @@ async function refresh() {
       steps: new Map(progression.map((chord, index) => [chord.id, steps[index]])),
       suggestions,
       guitar,
+      // With a band on, the versions of each chord's bar, found by its id.
+      band: band ? new Map(progression.map((chord, index) => [chord.id, band[index]])) : null,
       // On the guitar, each chord's chosen shape, found by its id.
       shapes: new Map(
         guitar
@@ -362,6 +380,10 @@ function loopTo(id) {
   const to = indexOf(id);
   if (from < 0 || to < 0) return;
   Object.assign(state, { loop: true, loopFrom: Math.min(from, to) + 1, loopTo: Math.max(from, to) + 1 });
+  if (state.band !== 'off') {
+    refresh();
+    return;
+  }
   drawProgression();
   syncPlayback();
 }
@@ -415,6 +437,7 @@ function play() {
   playing = {
     nextIndex: loop ? loop.from : 0,
     nextTime: sound.now() + 0.08,
+    bars: 0,
     slots: [],
     clicksUntil: -Infinity,
     shownId: null,
@@ -438,12 +461,37 @@ function stopProgression() {
   if (view) draw();
 }
 
-/* Strikes a slot's chord from `from` to the end of its bar, with the keys it has now. */
+/*
+ * Strikes a slot's chord from `from` to the end of its bar, with the keys it has now. With a
+ * band on, plays the band's bar instead: the chord in its rhythm, the bass and the drums,
+ * everything from `from` on. A slot struck again partway through, because its chord changed,
+ * has the new chord heard at once.
+ */
 function strikeSlot(slot, from) {
   const keys = view ? chordKeys(slot.id) : [];
   slot.keys = keys.join(' ');
   const how = state.instrument === 'guitar' ? GUITAR : undefined;
-  slot.handle = keys.length ? sound.chord(keys, from, Math.max(0.15, (slot.end - from) * 0.95), 0.7, how) : null;
+  const versions = view && view.band ? view.band.get(slot.id) : null;
+  if (!versions || !versions.length) {
+    slot.handle = keys.length ? sound.chord(keys, from, Math.max(0.15, (slot.end - from) * 0.95), 0.7, how) : null;
+    return;
+  }
+  const band = sound.band();
+  slot.handle = band;
+  const beat = (slot.end - slot.time) / state.beatsPerBar;
+  for (const hit of versions[slot.bar % versions.length]) {
+    const at = slot.time + hit.beat * beat;
+    if (at < from - 0.005) continue;
+    const seconds = hit.beats * beat;
+    if (hit.part === 'chord') {
+      if (keys.length) band.chord(keys, at, seconds, hit.velocity, how);
+    } else if (hit.part === 'bass') {
+      band.bass(hit.midi, at, seconds, hit.velocity);
+    } else {
+      band.drum(hit.part, at, hit.velocity);
+    }
+  }
+  if (from > slot.time + 0.01 && keys.length) band.chord(keys, from, Math.max(0.15, (slot.end - from) * 0.6), 0.55, how);
 }
 
 function schedule() {
@@ -459,7 +507,7 @@ function schedule() {
       break;
     }
     const length = barSeconds();
-    const slot = { id: chord.id, index: p.nextIndex, time: p.nextTime, end: p.nextTime + length, keys: '', handle: null };
+    const slot = { id: chord.id, index: p.nextIndex, bar: p.bars++, time: p.nextTime, end: p.nextTime + length, keys: '', handle: null };
     strikeSlot(slot, slot.time);
     const beat = length / state.beatsPerBar;
     for (let count = 0; count < state.beatsPerBar; count++) {
@@ -835,6 +883,9 @@ function drawProgression() {
   element('progression-beats').value = String(state.beatsPerBar);
   element('progression-click').checked = state.click;
   element('progression-loop').checked = state.loop;
+  for (const pill of element('progression-band').querySelectorAll('[data-band]')) {
+    pill.setAttribute('aria-pressed', String(pill.dataset.band === state.band));
+  }
   for (const id of ['progression-loop-from', 'progression-loop-to']) element(id).max = String(Math.max(1, count));
   element('progression-loop-from').value = String(loop ? loop.from + 1 : clamp(state.loopFrom, 1, Math.max(1, count)));
   element('progression-loop-to').value = String(loop ? loop.to + 1 : clamp(state.loopTo, 1, Math.max(1, count)));
@@ -976,9 +1027,20 @@ export function startChords() {
     const count = Math.max(1, state.progression.length);
     state.loopFrom = number('progression-loop-from', 1, count, 1);
     state.loopTo = Math.max(state.loopFrom, number('progression-loop-to', 1, count, count));
+    // The band's bars depend on the beats and on which chord follows which.
+    if (state.band !== 'off') {
+      refresh();
+      return;
+    }
     drawProgression();
     syncPlayback();
   };
+  element('progression-band').addEventListener('click', (event) => {
+    const pill = event.target.closest('[data-band]');
+    if (!pill || pill.dataset.band === state.band) return;
+    state.band = pill.dataset.band;
+    refresh();
+  });
   for (const id of [
     'progression-tempo',
     'progression-beats',

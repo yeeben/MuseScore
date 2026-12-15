@@ -16,6 +16,9 @@
  * note(), chord() and prepare(). Notes outside the guitar's range (E2 to E6) fall back to the
  * piano.
  *
+ * The practice band's upright bass and drums are made here from oscillators and noise, as the
+ * stand-in piano is.
+ *
  *   wake()                          start the audio engine; call from a click or key press
  *   now()                           current audio time in seconds
  *   prepare([midi…], velocity, { sound })
@@ -23,6 +26,8 @@
  *   note(midi, when, seconds, velocity, { sound })
  *   chord([midi…], when, seconds, velocity, { spread, sound })
  *                                   answers { stop() }, which silences that chord alone
+ *   band()                          a bar of the practice band: { chord(), bass(), drum(),
+ *                                   stop() }, where stop() silences that bar alone
  *   stopAll()                       silence everything already scheduled
  *   click(when, accented)           a metronome click
  *   makeRecording(samples, rate)    a recording ready to play, from 16-bit samples
@@ -234,7 +239,123 @@ function Engine(ac) {
     thumpGain.connect(out);
   }
 
+  /* A plucked upright bass: a round fundamental, and a darkening buzz for the string. */
+  function bass(midi, when, seconds, velocity, into) {
+    const f = hz(midi);
+    const start = Math.max(when, ac.currentTime);
+    const release = when + seconds;
+    if (release - start < 0.03) return;
+    const end = release + 0.3;
+    const level = 0.17 * velocity;
+    const out = ac.createGain();
+    out.gain.setValueAtTime(0, start);
+    out.gain.linearRampToValueAtTime(level, start + 0.008);
+    // The pluck dies away while the note is held, and quickly once it is let go.
+    out.gain.setTargetAtTime(level * 0.3, start + 0.008, 0.3);
+    out.gain.setTargetAtTime(0, release, 0.04);
+    out.connect(into || voiceBus());
+
+    const round = ac.createOscillator();
+    round.frequency.value = f;
+    const roundLevel = ac.createGain();
+    roundLevel.gain.value = 0.85;
+    round.connect(roundLevel);
+    roundLevel.connect(out);
+
+    const string = ac.createOscillator();
+    string.type = 'sawtooth';
+    string.frequency.value = f;
+    const dark = ac.createBiquadFilter();
+    dark.type = 'lowpass';
+    dark.Q.value = 0.8;
+    dark.frequency.setValueAtTime(clamp(f * 14, 600, 1600), start);
+    dark.frequency.setTargetAtTime(clamp(f * 4, 220, 520), start, 0.12);
+    const stringLevel = ac.createGain();
+    stringLevel.gain.value = 0.45;
+    string.connect(dark);
+    dark.connect(stringLevel);
+    stringLevel.connect(out);
+    for (const osc of [round, string]) {
+      osc.start(start);
+      osc.stop(end);
+    }
+
+    // The finger leaving the string.
+    const pluck = noiseSource(start, 0.04);
+    const band = ac.createBiquadFilter();
+    band.type = 'bandpass';
+    band.frequency.value = 900;
+    const pluckLevel = ac.createGain();
+    pluckLevel.gain.setValueAtTime(0.12 * velocity, start);
+    pluckLevel.gain.exponentialRampToValueAtTime(0.0005, start + 0.035);
+    pluck.connect(band);
+    band.connect(pluckLevel);
+    pluckLevel.connect(out);
+  }
+
+  /* A drum of the kit: kick, snare, hihat or ride. */
+  function drum(part, when, velocity, into) {
+    const start = Math.max(when, ac.currentTime);
+    const out = ac.createGain();
+    out.connect(into || voiceBus());
+    const decaying = (node, peak, seconds) => {
+      const level = ac.createGain();
+      level.gain.setValueAtTime(peak * velocity, start);
+      level.gain.exponentialRampToValueAtTime(0.0005, start + seconds);
+      node.connect(level);
+      level.connect(out);
+    };
+    const filtered = (type, frequency, q, seconds) => {
+      const filter = ac.createBiquadFilter();
+      filter.type = type;
+      filter.frequency.value = frequency;
+      filter.Q.value = q;
+      noiseSource(start, seconds).connect(filter);
+      return filter;
+    };
+    if (part === 'kick') {
+      const thud = ac.createOscillator();
+      thud.frequency.setValueAtTime(110, start);
+      thud.frequency.exponentialRampToValueAtTime(42, start + 0.12);
+      thud.start(start);
+      thud.stop(start + 0.35);
+      decaying(thud, 0.9, 0.32);
+    } else if (part === 'snare') {
+      decaying(filtered('highpass', 1500, 0.7, 0.2), 0.9, 0.18);
+      const body = ac.createOscillator();
+      body.type = 'triangle';
+      body.frequency.value = 190;
+      body.start(start);
+      body.stop(start + 0.1);
+      decaying(body, 0.6, 0.08);
+    } else if (part === 'hihat') {
+      decaying(filtered('highpass', 7500, 0.7, 0.06), 1.2, 0.05);
+    } else if (part === 'ride') {
+      decaying(filtered('bandpass', 6000, 0.6, 0.9), 0.32, 0.8);
+      // The bell of the cymbal: two tones that do not make a chord.
+      for (const frequency of [3120, 4570]) {
+        const ping = ac.createOscillator();
+        ping.type = 'square';
+        ping.frequency.value = frequency;
+        ping.start(start);
+        ping.stop(start + 0.3);
+        const thin = ac.createBiquadFilter();
+        thin.type = 'highpass';
+        thin.frequency.value = 2500;
+        ping.connect(thin);
+        decaying(thin, 0.025, 0.25);
+      }
+    }
+    setTimeout(() => out.disconnect(), (start - ac.currentTime + 1.5) * 1000);
+  }
+
   return {
+    bass(midi, when, seconds, velocity, into) {
+      bass(midi, when, Math.max(0.06, seconds), clamp(velocity == null ? 0.8 : velocity, 0.1, 1), into);
+    },
+    drum(part, when, velocity, into) {
+      drum(part, when, clamp(velocity == null ? 0.6 : velocity, 0.05, 1), into);
+    },
     note(midi, when, seconds, velocity, into, gain, sound) {
       const start = Math.max(when, ac.currentTime);
       const length = Math.max(0.06, seconds);
@@ -317,16 +438,38 @@ export function note(midi, when, seconds, velocity, options) {
  * Answers with { stop() }, which silences this chord and nothing else.
  */
 export function chord(midis, when, seconds, velocity, options) {
-  const { spread, sound } = options || {};
   const e = live();
   if (!e) return { stop() {} };
   const group = e.group();
+  strike(e, group.level, midis, when, seconds, velocity, options);
+  return { stop: group.stop };
+}
+
+/* Plays a chord into `into`, rolled from the bottom as chord() describes. */
+function strike(e, into, midis, when, seconds, velocity, options) {
+  const { spread, sound } = options || {};
   // Every note of the chord is struck with the same weight, so that all sound alike; the
   // lowest is a little louder.
   midis.slice().sort((a, b) => a - b).forEach((midi, i) => {
-    e.note(midi, when + i * (spread == null ? 0.012 : spread), seconds, velocity == null ? 0.7 : velocity, group.level, i ? 0.92 : 1, sound);
+    e.note(midi, when + i * (spread == null ? 0.012 : spread), seconds, velocity == null ? 0.7 : velocity, into, i ? 0.92 : 1, sound);
   });
-  return { stop: group.stop };
+}
+
+/**
+ * A bar of the practice band, whose sounds can be silenced together: `chord(midis, when,
+ * seconds, velocity, options)` as chord() takes it, `bass(midi, when, seconds, velocity)`,
+ * `drum(part, when, velocity)` for a kick, snare, hihat or ride, and `stop()`.
+ */
+export function band() {
+  const e = live();
+  if (!e) return { chord() {}, bass() {}, drum() {}, stop() {} };
+  const group = e.group();
+  return {
+    chord: (midis, when, seconds, velocity, options) => strike(e, group.level, midis, when, seconds, velocity, options),
+    bass: (midi, when, seconds, velocity) => e.bass(midi, when, seconds, velocity, group.level),
+    drum: (part, when, velocity) => e.drum(part, when, velocity, group.level),
+    stop: group.stop,
+  };
 }
 
 export function stopAll() {

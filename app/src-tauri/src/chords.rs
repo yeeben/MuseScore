@@ -16,6 +16,7 @@
 
 use std::fmt;
 
+use muse_theory::backing::Style;
 use muse_theory::{
     identify, roman_numeral, spell_root, suggest, voice, Accidental, Chord, Key, Mode, ParseError,
     Pitch, PitchClass, Quality, VoicedNote, Voicing, VoicingError, VoicingKind,
@@ -80,6 +81,8 @@ pub enum ChordsError {
     UnknownVoicing(String),
     /// A keyboard range name other than `middle` or `full`.
     UnknownRange(String),
+    /// A practice band style other than `swing`, `straight` or `ballad`.
+    UnknownStyle(String),
     /// The chord could not be laid out on the keyboard.
     Voicing(VoicingError),
 }
@@ -107,6 +110,12 @@ impl fmt::Display for ChordsError {
             ),
             ChordsError::UnknownRange(range) => {
                 write!(f, "'{range}' is not a keyboard range (try middle or full)")
+            }
+            ChordsError::UnknownStyle(style) => {
+                write!(
+                    f,
+                    "'{style}' is not a band style (try swing, straight or ballad)"
+                )
             }
             ChordsError::Voicing(error) => write!(f, "{error}"),
         }
@@ -879,6 +888,61 @@ pub fn voice_progression(
         voiced.push(built);
     }
     Ok(voiced)
+}
+
+/// One thing the practice band plays: see [`muse_theory::backing::Hit`].
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct BandHit {
+    /// Who plays it: `bass`, `chord`, `kick`, `snare`, `hihat` or `ride`.
+    pub part: &'static str,
+    /// When, in beats from the start of the bar.
+    pub beat: f64,
+    /// For how long, in beats.
+    pub beats: f64,
+    /// The bass's note as a MIDI number; none for the chord and the drums.
+    pub midi: Option<u8>,
+    /// How hard, from 0 to 1.
+    pub velocity: f32,
+}
+
+/// What the practice band plays for each chord of a progression, in a style (`swing`,
+/// `straight` or `ballad`): for each chord, the versions of its bar the playing takes in turn.
+/// `next[i]` is the index of the chord that follows chord `i` as the progression plays,
+/// looping or not, or none when the playing stops after it.
+pub fn backing(
+    key: &str,
+    chords: &[ChordRef],
+    next: &[Option<usize>],
+    beats_per_bar: u8,
+    style: &str,
+) -> Result<Vec<Vec<Vec<BandHit>>>, ChordsError> {
+    let key: Key = key.parse()?;
+    let style = Style::named(style).ok_or_else(|| ChordsError::UnknownStyle(style.to_string()))?;
+    let chords = chords
+        .iter()
+        .map(|stored| stored.chord(Some(&key)))
+        .collect::<Result<Vec<Chord>, ChordsError>>()?;
+    Ok(
+        muse_theory::backing::backing(&chords, next, beats_per_bar, style)
+            .into_iter()
+            .map(|versions| {
+                versions
+                    .into_iter()
+                    .map(|hits| {
+                        hits.into_iter()
+                            .map(|hit| BandHit {
+                                part: hit.part.name(),
+                                beat: hit.beat,
+                                beats: hit.beats,
+                                midi: hit.midi,
+                                velocity: hit.velocity,
+                            })
+                            .collect()
+                    })
+                    .collect()
+            })
+            .collect(),
+    )
 }
 
 /// Chords that could follow a progression in a key, best first, each with its reason.
