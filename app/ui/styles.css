@@ -41,6 +41,8 @@ body {
 }
 
 body {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
   background: var(--background);
   color: var(--text);
   font-family: var(--body-font);
@@ -51,6 +53,20 @@ body {
   cursor: default;
 }
 
+/*
+ * The phone app is the Chords screen alone: the navigation, the other screens' doors and what
+ * needs a computer are hidden there, and some words are said for a touch screen instead.
+ * main.js sets the platform.
+ */
+html[data-platform='ios'] .desktop-only,
+html[data-platform='android'] .desktop-only {
+  display: none !important;
+}
+
+html:not([data-platform='ios']):not([data-platform='android']) .phone-only {
+  display: none !important;
+}
+
 [hidden] {
   display: none !important;
 }
@@ -59,6 +75,8 @@ button {
   font: inherit;
   color: inherit;
   cursor: pointer;
+  /* A tap is a tap at once, never the start of a double-tap zoom. */
+  touch-action: manipulation;
 }
 
 button:disabled {
@@ -1251,3 +1269,154 @@ input.text {
   fill: var(--muted);
 }
 
+/*
+ * A phone: the navigation becomes a tab bar along the bottom, every screen is one column, and
+ * nothing sits under the status bar, the notch or the home indicator. The desktop window is
+ * never this narrow (its minimum width is 720px).
+ */
+@media (max-width: 720px) {
+  .app {
+    display: block;
+  }
+
+  .nav {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 20;
+    flex-direction: row;
+    gap: 2px;
+    padding: 6px max(6px, env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom))
+      max(6px, env(safe-area-inset-left));
+    border-right: 0;
+    border-top: 1px solid var(--line);
+  }
+
+  .brand {
+    display: none;
+  }
+
+  /* A strip behind the status bar, so the page does not scroll up under the clock. */
+  body::before {
+    content: '';
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 20;
+    height: env(safe-area-inset-top);
+    background: var(--background);
+  }
+
+  .nav-item {
+    flex: 1 1 0;
+    justify-content: center;
+    min-height: 44px;
+    padding: 8px 4px;
+    font-size: 13px;
+    text-align: center;
+  }
+
+  .view {
+    padding: calc(12px + env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
+      calc(80px + env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+    gap: 12px;
+  }
+
+  h1 {
+    font-size: 24px;
+  }
+
+  .view-header {
+    gap: 8px 12px;
+  }
+
+  .panel {
+    padding: 12px;
+  }
+
+  .columns,
+  .column-main,
+  .column-side {
+    gap: 12px;
+  }
+
+  .column-side {
+    flex-basis: 100%;
+  }
+
+  /*
+   * On the Chords screen the two columns become one list, with the progression, its Play
+   * and its band straight after the chord on show, rather than at the foot of the page.
+   */
+  #view-chords .column-main,
+  #view-chords .column-side {
+    display: contents;
+  }
+
+  #view-chords .columns {
+    flex-direction: column;
+    align-items: stretch;
+    flex-wrap: nowrap;
+  }
+
+  #view-chords section[aria-label='Chord identification'] {
+    order: 1;
+  }
+
+  #view-chords section[aria-label='Progression'] {
+    order: 2;
+  }
+
+  #view-chords section[aria-label='Build a chord'] {
+    order: 3;
+  }
+
+  #view-chords section[aria-label='Suggested next chords'] {
+    order: 4;
+  }
+
+  #view-chords section[aria-label='Start from a progression'] {
+    order: 5;
+  }
+
+  /* Keys wide enough for a finger; the keyboard scrolls sideways to the lit keys. */
+  .keyboard {
+    min-width: calc(var(--white-keys, 36) * 30px);
+  }
+
+  /* Two chord boxes to a row. */
+  .shapes {
+    gap: 8px;
+  }
+
+  .shape {
+    flex: 0 1 calc(50% - 4px);
+    min-width: 0;
+  }
+
+  .chord-box {
+    width: 100%;
+    max-width: 150px;
+  }
+}
+
+/* A touch screen has no hover: a tapped item should not stay highlighted. */
+@media (hover: none) {
+  .nav-item:hover {
+    background: transparent;
+  }
+
+  .nav-item[aria-current='page'] {
+    background: var(--raised);
+  }
+}
+
+/* The phone app has no tab bar, so the page needs room only for the home indicator. */
+@media (max-width: 720px) {
+  html[data-platform='ios'] .view,
+  html[data-platform='android'] .view {
+    padding-bottom: calc(16px + env(safe-area-inset-bottom));
+  }
+}

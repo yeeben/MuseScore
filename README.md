@@ -5,6 +5,8 @@ bars and the likely chord of each, and shows them as a chord chart you can trans
 along with. It also names, builds and suggests chords on a piano keyboard. It is a Tauri
 application with its core written in Rust.
 
+![The Chords screen: Dm7 lit on the keyboard, the chord builder below, and a ii–V–I progression with the swing band chosen](docs/screenshots/chords-desktop.png)
+
 > **Change of direction (design draft 8).** The goal of transcription is now the likely chord
 > of each bar, shown as a chord chart, instead of the notes that were played. The Score screen
 > is now that chart, and [`muse chords`](#finding-the-chords-of-a-recording) prints the same
@@ -16,9 +18,9 @@ application with its core written in Rust.
 
 | Part | State |
 |------|-------|
-| **Chords screen**: name the chord on the keyboard, build chords in a voicing, collect a progression, see what could come next, and show it for guitar as chord boxes with fingering, played on a sampled guitar | Built |
+| **Chords screen**: name the chord on the keyboard, build chords in a voicing, collect a progression, see what could come next, show it for guitar as chord boxes with fingering, played on a sampled guitar, and play it with a practice band (bass, chords and drums, in swing, straight or ballad style) | Built |
 | **Melody screen**: which notes go well with each chord of the progression, sorted into chord tones, tensions and notes to use with care, with the scale that fits and why, for your instrument, how to move into the next chord, and playing along with each chord's notes lit as it sounds | Built |
-| **Transcribe screen**: an MP3 as a spectrogram with the detected notes and the beat drawn on it, and both can be corrected | Built for alto saxophone |
+| **Transcribe screen**: an MP3 as a spectrogram with the detected notes and the beat drawn on it, and both can be corrected; play it slower at the same pitch, and loop a bar or any passage | Built for alto saxophone |
 | **Score screen**: the chords of the open recording as a chart, one chord to a bar, for any of five instruments, following the recording as it plays, with loop and export | Built |
 | **`muse` command-line tool**: the chord tools and note detection without the app | Built |
 | **The chord of each bar of an MP3** (`muse chords`): tempo, bar lines, key and a chord chart, from the command line | Built |
@@ -67,6 +69,13 @@ fetched when it runs. The first build compiles Tauri and takes a few minutes.
    - **Undo all corrections** goes back to what was detected.
 4. Press **Play** to hear the recording with a moving cursor, and tick **Play detected
    notes** to hear the notes on top of it.
+   - **Slower:** choose a **Speed** of 90%, 75%, 60% or 50%. The recording plays slower at the
+     same pitch. The first time a speed is chosen Muse takes a moment to slow the recording
+     down (about a second for a three-minute one), and the button says **Slowing…** meanwhile.
+   - **Loop:** press **This bar** to loop the bar the cursor is in, or hold Shift and drag
+     across the picture to mark a passage, from beat to beat. Everything outside the loop is
+     dimmed, and **Stop looping** ends it. Loop and speed work together, so a fast phrase can
+     go round at half speed until it is learnt.
 5. Press **Show chord chart** to see the recording's chords on the Score screen.
 
 Scroll to move along the recording, pinch or Ctrl-scroll to zoom, and drag to pan. With the
@@ -121,6 +130,8 @@ recording takes a few seconds. It is the same reading `muse chords` prints.
 
 ### Chords
 
+![The Chords screen in guitar view: five ways to play C6 as chord boxes with fingering](docs/screenshots/chords-guitar-desktop.png)
+
 - Click piano keys to name the chord they make, in the key you choose.
 - Build a chord from a root, a quality and a voicing (inversions, shell, rootless A and B, two
   hands), shown with the left hand in blue and the right in amber.
@@ -138,6 +149,13 @@ recording takes a few seconds. It is the same reading `muse chords` prints.
 - **Play and loop it:** each chord is a bar at the tempo and beats you set, with an optional
   click. Tick **Loop chords**, or Shift-click from the selected chord to another, to loop a
   stretch. Change a chord while it loops and the new one is heard straight away.
+- **Practise with a band:** choose **Band**: **Swing**, **Straight** or **Ballad**, and press
+  Play. An upright bass, drums and the chords play the progression in that style, to practise
+  over. In swing the bass walks a note a beat into each next chord, the chords are short stabs
+  off the beat and the ride cymbal swings; straight is even eighths with a backbeat; the ballad
+  holds each chord over a bass in half notes. The chords are played in the voicing shown, or
+  strummed on the guitar, and each bar varies a little each time round. The band plays on the
+  Melody screen's Play too. **Off** goes back to one chord a bar.
 - See what could come next, after the selected chord or the last one, with the reason for
   each suggestion.
 - Press **Notes for a melody** to see which notes go well with each chord (see Melody below).
@@ -177,6 +195,49 @@ Below the notes, for the chosen chord:
 Press **Play** to hear the progression with the tempo, beats and loop set on the Chords screen:
 each chord's card is chosen as it sounds, so its notes light up for you to play along. Leaving
 the screen stops it.
+
+## On the iPhone: the Chords screen
+
+On the `iphone-chords` branch Muse also builds as an iPhone app, with Tauri's iOS support.
+The phone app is the Chords screen alone: the keyboard and chord name, the chord builder,
+guitar shapes, suggestions, the starting progressions, and the progression with its practice
+band. There is no navigation and no Transcribe, Score or Melody screen. On a phone the
+progression, with Play and Band, comes straight after the chord on show rather than at the
+foot of the page, the keys are wide enough for a finger and the keyboard scrolls itself to the
+lit keys. Sound plays with the ringer switch on silent, as a music app's does.
+
+<p>
+  <img src="docs/screenshots/iphone-chords.png" alt="The iPhone app: the key, Dm7 on the keyboard, and Play" width="300">
+  &nbsp;
+  <img src="docs/screenshots/iphone-progression.png" alt="The iPhone app playing a progression with the swing band, Am7 lit" width="300">
+</p>
+
+These were taken in the iPhone 15 simulator.
+
+To build it you need Xcode, the Rust iOS targets, the Tauri command-line tool and XcodeGen:
+
+```bash
+rustup target add aarch64-apple-ios aarch64-apple-ios-sim
+```
+
+```bash
+cargo install tauri-cli --version "=2.11.5" --locked
+```
+
+```bash
+brew install xcodegen
+```
+
+Then, from `app/src-tauri`, build for the simulator; the app lands in
+`gen/apple/build/arm64-sim/Muse.app`. Delete `gen/apple/build` first if an earlier build is
+there: Tauri cannot replace it, and says so only near the end of a build that otherwise
+succeeds.
+
+```bash
+cargo tauri ios build --debug --target aarch64-sim
+```
+
+The Xcode project Tauri generated is kept in `app/src-tauri/gen/apple`.
 
 ## Working on the code
 

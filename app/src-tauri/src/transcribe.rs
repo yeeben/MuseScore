@@ -18,6 +18,7 @@ use std::path::Path;
 use std::sync::Mutex;
 
 use muse_analysis::{pitch_spectrogram, Spectrogram, SpectrogramSettings};
+use muse_audio::stretch::slow_down;
 use muse_audio::{read_mp3, Recording};
 use muse_theory::{Accidental, Instrument, Pitch};
 use muse_transcribe::{
@@ -388,12 +389,18 @@ impl Session {
     /// The sound for playing back: one channel, 16 bits a sample, low byte first, at the
     /// recording's own sample rate.
     pub fn audio(&self) -> Vec<u8> {
-        let mut bytes = Vec::with_capacity(self.recording.samples.len() * 2);
-        for sample in &self.recording.samples {
-            let value = (sample.clamp(-1.0, 1.0) * 32767.0).round() as i16;
-            bytes.extend_from_slice(&value.to_le_bytes());
-        }
-        bytes
+        sixteen_bit(&self.recording.samples)
+    }
+
+    /// The sound for playing back at `speed` (from a quarter to 1, where 0.5 is half speed),
+    /// at the same pitch, as [`Session::audio`] gives it. See
+    /// [`muse_audio::stretch::slow_down`].
+    pub fn audio_at(&self, speed: f64) -> Vec<u8> {
+        sixteen_bit(&slow_down(
+            &self.recording.samples,
+            self.recording.sample_rate,
+            speed,
+        ))
     }
 
     /// Applies a correction to the notes.
@@ -707,6 +714,16 @@ fn clock(seconds: f64) -> String {
     format!("{}:{:02}", whole / 60, whole % 60)
 }
 
+/// Samples as 16 bits each, low byte first.
+fn sixteen_bit(samples: &[f32]) -> Vec<u8> {
+    let mut bytes = Vec::with_capacity(samples.len() * 2);
+    for sample in samples {
+        let value = (sample.clamp(-1.0, 1.0) * 32767.0).round() as i16;
+        bytes.extend_from_slice(&value.to_le_bytes());
+    }
+    bytes
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -804,6 +821,20 @@ mod tests {
             .map(|pair| i16::from_le_bytes([pair[0], pair[1]]))
             .collect();
         assert_eq!(samples, [0, 32767, -32767, 16384, 32767]);
+        assert_eq!(session.audio_at(1.0), bytes);
+    }
+
+    #[test]
+    fn slowed_audio_is_longer_by_the_speed() {
+        let session = Session::from_recording(
+            "x.mp3".to_string(),
+            Recording {
+                sample_rate: 8_000,
+                samples: vec![0.25; 8_000],
+                channels: 1,
+            },
+        );
+        assert_eq!(session.audio_at(0.5).len(), 2 * 16_000);
     }
 
     #[test]

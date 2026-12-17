@@ -33,7 +33,10 @@ const state = {
   view: { start: 0, pixelsPerSecond: 60, lowRow: 0, highRow: 1 },
   cursor: 0, // seconds
   buffer: null, // the sound, ready to play
-  playing: null, // { startedAt, offset, stop() }
+  speed: 1, // how fast it plays: 0.5 is half speed, at the same pitch
+  slowed: new Map(), // speed → the sound slowed to it, or the promise of it while Rust works
+  loop: null, // { start, end } in seconds of the recording: the passage played round and round
+  playing: null, // { startedAt, offset, speed, loop, timer, stop() }
   playNotes: false,
   busy: false,
 };
@@ -63,6 +66,12 @@ export function startTranscribe(engrave) {
     if (onEngrave) onEngrave();
   });
   $('tr-play').addEventListener('click', togglePlay);
+  $('tr-speeds').addEventListener('click', (event) => {
+    const pill = event.target.closest('[data-speed]');
+    if (pill) setSpeed(Number(pill.dataset.speed));
+  });
+  $('tr-loop-bar').addEventListener('click', loopThisBar);
+  $('tr-loop-clear').addEventListener('click', () => setLoop(null));
   $('tr-mode-select').addEventListener('click', () => setMode('select'));
   $('tr-mode-add').addEventListener('click', () => setMode('add'));
   $('tr-hide-unsure').addEventListener('change', (event) => editNotes({ kind: 'hide_unsure', hide: event.target.checked }));
@@ -134,6 +143,7 @@ export function recordingSound() {
 /** Stops playback. Called when another screen is shown. */
 export function stop() {
   if (state.playing) {
+    clearInterval(state.playing.timer);
     state.playing.stop();
     state.cursor = Math.min(place(), state.recording ? state.recording.seconds : 0);
     state.playing = null;
@@ -239,6 +249,9 @@ async function openRecording(path) {
     state.selected = null;
     state.cursor = 0;
     state.buffer = sound.makeRecording(samples, recording.sample_rate);
+    state.slowed = new Map();
+    state.loop = null;
+    showPractice();
     buildTiles(cells);
     $('tr-file').textContent = `${recording.name} · ${recording.length}`;
     $('tr-hide-unsure').checked = false;
@@ -474,6 +487,25 @@ function drawOverlay() {
     });
   }
 
+  // The passage looped: everything outside it is dimmed, and its ends are drawn.
+  if (state.loop) {
+    const left = xOf(state.loop.start);
+    const right = xOf(state.loop.end);
+    context.fillStyle = 'rgba(20, 22, 26, 0.6)';
+    if (left > 0) context.fillRect(0, 0, Math.min(left, width), height);
+    if (right < width) context.fillRect(Math.max(0, right), 0, width - Math.max(0, right), height);
+    if (right >= 0 && left <= width) {
+      context.strokeStyle = 'rgba(242, 163, 58, 0.9)';
+      context.lineWidth = 2;
+      for (const x of [left, right]) {
+        context.beginPath();
+        context.moveTo(Math.round(x) + 0.5, 0);
+        context.lineTo(Math.round(x) + 0.5, height);
+        context.stroke();
+      }
+    }
+  }
+
   const tall = Math.max(5, rowHeight() * per);
   for (const note of transcription.notes) {
     const x = xOf(note.start);
@@ -526,6 +558,7 @@ function showTranscription() {
   if (state.selected != null && !selectedNote()) state.selected = null;
   $('tr-summary').textContent = transcription.summary;
   $('tr-tuning').textContent = `Tuned to A = ${transcription.tuning_hz.toFixed(1)} Hz`;
+  showPractice();
   $('tr-restore').hidden = !transcription.edited;
   $('tr-hide-unsure').checked = transcription.hide_unsure;
 
@@ -613,37 +646,176 @@ function setMode(mode) {
 
 /* ---------- Playback ---------- */
 
-/* The place in the recording that is sounding now, in seconds. */
+/*
+ * The place in the recording that is sounding now, in seconds. The recording plays at
+ * `speed`, so a second of listening is `speed` seconds of the recording; inside a loop the
+ * place comes round to the loop's start.
+ */
 function place() {
-  if (!state.playing) return state.cursor;
-  return state.playing.offset + Math.max(0, sound.now() - state.playing.startedAt);
+  const p = state.playing;
+  if (!p) return state.cursor;
+  const at = p.offset + Math.max(0, sound.now() - p.startedAt) * p.speed;
+  if (!p.loop || at < p.loop.end) return at;
+  const length = p.loop.end - p.loop.start;
+  return p.loop.start + ((at - p.loop.start) % length);
+}
+
+/* The sound at the speed chosen, or null while Rust is still slowing it down. */
+function soundAtSpeed() {
+  if (state.speed >= 1) return state.buffer;
+  const slowed = state.slowed.get(state.speed);
+  return slowed instanceof Promise ? null : slowed || null;
 }
 
 function play(from) {
-  if (state.playing) state.playing.stop();
+  if (state.playing) {
+    clearInterval(state.playing.timer);
+    state.playing.stop();
+  }
   sound.stopAll();
-  const offset = from >= state.recording.seconds - 0.05 ? 0 : Math.max(0, from);
-  const handle = sound.playRecording(state.buffer, offset, () => {
-    state.playing = null;
-    state.cursor = 0;
-    $('tr-play').textContent = 'Play';
-    showPosition();
-    drawOverlay();
-  });
+  const buffer = soundAtSpeed();
+  if (!buffer) return;
+  const loop = state.loop;
+  let offset = from >= state.recording.seconds - 0.05 ? 0 : Math.max(0, from);
+  // Playing starts inside the loop, from where the cursor is if it is in it.
+  if (loop && (offset < loop.start || offset >= loop.end - 0.05)) offset = loop.start;
+  const speed = state.speed;
+  const options = loop ? { loop: { start: loop.start / speed, end: loop.end / speed } } : undefined;
+  const handle = sound.playRecording(
+    buffer,
+    offset / speed,
+    () => {
+      clearInterval(state.playing && state.playing.timer);
+      state.playing = null;
+      state.cursor = 0;
+      $('tr-play').textContent = 'Play';
+      showPosition();
+      drawOverlay();
+    },
+    options,
+  );
   if (!handle) {
     showError('This web view cannot play sound.');
     return;
   }
-  state.playing = { ...handle, offset };
+  state.playing = { ...handle, offset, speed, loop, passes: 0, timer: null };
   if (state.playNotes) {
-    for (const note of state.transcription.notes) {
-      if (note.hidden || note.end <= offset) continue;
-      const start = Math.max(note.start, offset);
-      sound.note(note.midi, handle.startedAt + (start - offset), Math.max(0.08, note.end - start), 0.6);
-    }
+    playNotes();
+    if (loop) state.playing.timer = setInterval(playNotes, 200);
   }
   $('tr-play').textContent = 'Pause';
   requestAnimationFrame(follow);
+}
+
+/*
+ * Plays the detected notes with the recording, at its speed. Without a loop that is one pass
+ * from where the playing started to the end. With one, the first pass runs from there to the
+ * end of the loop, and each later pass is the loop again: passes are scheduled a second
+ * before they start, as long as the playing goes on.
+ */
+function playNotes() {
+  const p = state.playing;
+  if (!p) return;
+  for (;;) {
+    const first = p.passes === 0;
+    const from = first ? p.offset : p.loop.start;
+    const to = p.loop ? p.loop.end : state.recording.seconds;
+    const passStart = first
+      ? p.startedAt
+      : p.startedAt + (p.loop.end - p.offset) / p.speed + (p.passes - 1) * ((p.loop.end - p.loop.start) / p.speed);
+    if (!first && passStart > sound.now() + 1) return;
+    for (const note of state.transcription.notes) {
+      if (note.hidden || note.end <= from || note.start >= to) continue;
+      const start = Math.max(note.start, from);
+      const end = Math.min(note.end, to);
+      sound.note(note.midi, passStart + (start - from) / p.speed, Math.max(0.08, (end - start) / p.speed), 0.6);
+    }
+    p.passes += 1;
+    if (!p.loop) return;
+  }
+}
+
+/* ---------- Speed and loop ---------- */
+
+/*
+ * Plays the recording at a new speed. Rust slows the recording down the first time a speed
+ * is chosen, which takes a moment for a long recording; the pill says so meanwhile, and the
+ * playing carries on from the same place once the sound is ready.
+ */
+async function setSpeed(speed) {
+  if (!state.recording || speed === state.speed) return;
+  state.speed = speed;
+  showPractice();
+  if (speed < 1 && !state.slowed.has(speed)) {
+    const { sample_rate: rate } = state.recording;
+    const coming = transcribe.recordingAudio(speed).then((bytes) => sound.makeRecording(new Int16Array(bytes), rate));
+    state.slowed.set(speed, coming);
+    showPractice();
+    try {
+      state.slowed.set(speed, await coming);
+    } catch (error) {
+      state.slowed.delete(speed);
+      showError(String(error));
+      state.speed = 1;
+    }
+    showPractice();
+    // Another speed may have been chosen while this one was being made.
+    if (state.speed !== speed) return;
+  }
+  // Playing goes on from the same place at the new speed; paused, it stays paused.
+  if (state.playing) play(place());
+}
+
+/*
+ * The nearest beat to a time, when the beat grid reaches it, so that a loop starts and ends
+ * on the beat; the time itself otherwise.
+ */
+function snapToBeat(seconds) {
+  const rhythm = state.transcription && state.transcription.rhythm;
+  if (!rhythm || !rhythm.beats.length) return seconds;
+  const beat = 60 / rhythm.tempo_bpm;
+  const nearest = rhythm.beats.reduce((best, time) => (Math.abs(time - seconds) < Math.abs(best - seconds) ? time : best));
+  return Math.abs(nearest - seconds) <= beat / 2 ? nearest : seconds;
+}
+
+/* Loops from `start` to `end` seconds, or stops looping when given null. */
+function setLoop(loop) {
+  const length = state.recording ? state.recording.seconds : 0;
+  state.loop = loop && loop.end - loop.start >= 0.1 ? { start: Math.max(0, loop.start), end: Math.min(length, loop.end) } : null;
+  showPractice();
+  drawOverlay();
+  if (state.playing) play(place());
+}
+
+/* Loops the bar the cursor is in. */
+function loopThisBar() {
+  const rhythm = state.transcription && state.transcription.rhythm;
+  if (!rhythm || !rhythm.beats.length) return;
+  const at = state.playing ? place() : state.cursor;
+  const { beats, beats_per_bar: per } = rhythm;
+  const beat = 60 / rhythm.tempo_bpm;
+  let index = 0;
+  while (index + 1 < beats.length && beats[index + 1] <= at) index += 1;
+  const first = Math.floor(index / per) * per;
+  const start = beats[first];
+  const end = beats[first + per] != null ? beats[first + per] : start + per * beat;
+  setLoop({ start, end });
+}
+
+/* Shows the speed chosen and the loop. */
+function showPractice() {
+  for (const pill of $('tr-speeds').querySelectorAll('[data-speed]')) {
+    const speed = Number(pill.dataset.speed);
+    const making = state.slowed.get(speed) instanceof Promise;
+    pill.setAttribute('aria-pressed', String(speed === state.speed));
+    pill.textContent = making ? 'Slowing…' : `${Math.round(speed * 100)}%`;
+  }
+  const rhythm = state.transcription && state.transcription.rhythm;
+  $('tr-loop-bar').disabled = !rhythm || !rhythm.beats.length;
+  $('tr-loop-clear').hidden = !state.loop;
+  $('tr-loop-label').textContent = state.loop
+    ? `${clock(state.loop.start)} to ${clock(state.loop.end)}, round and round`
+    : 'Shift-drag across the picture to mark a passage.';
 }
 
 function togglePlay() {
@@ -722,13 +894,24 @@ let drag = null;
 function onPointerDown(event) {
   if (!state.info || event.button !== 0) return;
   const at = pointerPlace(event);
-  drag = { x: at.x, start: state.view.start, moved: false };
+  drag = { x: at.x, start: state.view.start, moved: false, loopFrom: event.shiftKey ? secondsAt(at.x) : null };
   $('tr-plot').setPointerCapture(event.pointerId);
 }
 
 function onPointerMove(event) {
   if (!state.info) return;
   const at = pointerPlace(event);
+  if (drag && drag.loopFrom != null) {
+    // Shift-drag marks the passage to loop, from beat to beat.
+    if (Math.abs(at.x - drag.x) > 4) drag.moved = true;
+    if (drag.moved) {
+      const a = snapToBeat(drag.loopFrom);
+      const b = snapToBeat(secondsAt(at.x));
+      state.loop = { start: Math.max(0, Math.min(a, b)), end: Math.min(state.recording.seconds, Math.max(a, b)) };
+      drawOverlay();
+    }
+    return;
+  }
   if (drag) {
     if (Math.abs(at.x - drag.x) > 4) drag.moved = true;
     if (drag.moved) {
@@ -743,7 +926,12 @@ function onPointerMove(event) {
 function onPointerUp(event) {
   if (!drag) return;
   const wasDrag = drag.moved;
+  const markedLoop = drag.loopFrom != null && wasDrag;
   drag = null;
+  if (markedLoop) {
+    setLoop(state.loop);
+    return;
+  }
   if (wasDrag) return;
   const at = pointerPlace(event);
   const seconds = secondsAt(at.x);

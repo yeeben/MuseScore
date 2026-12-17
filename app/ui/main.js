@@ -8,6 +8,7 @@
 import { currentProgression, openChord, openProgression, startChords, stopChords } from './chords.js';
 import { showMelody, startMelody, stopMelody } from './melody.js';
 import { showScore, startScore, stopScore } from './score.js';
+import { platform } from './api.js';
 import * as sound from './sound.js';
 import { recordingSound, startTranscribe, stop as stopTranscribe } from './transcribe.js';
 
@@ -63,3 +64,8 @@ startChords();
 startMelody({ toChords: () => show('chords') });
 document.getElementById('to-melody').addEventListener('click', () => show('melody'));
 show(START_VIEW);
+
+// On a phone, what needs a computer (fetching from YouTube, printing) is hidden.
+platform().then((name) => {
+  document.documentElement.dataset.platform = name;
+});

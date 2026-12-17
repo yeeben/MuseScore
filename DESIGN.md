@@ -275,6 +275,41 @@ Dependencies: `muse-theory` depends on nothing. `muse-score` uses `muse-theory`.
                (the same chord table and progression rules choose the chords of a recording)
 ```
 
+### 4.1 The iPhone app (branch `iphone-chords`)
+
+**The Chords screen alone (2026-12-16).** The phone app is the Chords screen and nothing else:
+the navigation, the Melody button and the mention of the Score screen carry the
+`desktop-only` class, which hides them when the `platform` command answers `ios` or
+`android`, and a few sentences have a `phone-only` version that says tap instead of click.
+Below 720px wide the Chords screen's two columns become one list, in this order: the chord on
+show, the progression (with Play, tempo and the band), the chord builder, the suggestions and
+the starting progressions. The other screens are still built into the app, only not shown, so
+adding Melody back is a matter of showing its door. Tried in the simulator: the screen, the
+builder, suggestions into the progression, and the swing band playing through it. Sound has not
+been heard on a phone.
+
+The spike that came before it, on 2026-12-13:
+
+Tauri 2 builds the same project for iOS, and it was tried in the simulator. Every crate
+compiled for `aarch64-apple-ios-sim` unchanged, the Rust commands answer, rustysynth loads both
+SoundFonts from the bundle, and the dialog plugin opens the iOS Files picker. Two features need
+a computer and are hidden on a phone, by a `platform` command the screens ask on start: the
+YouTube fetch (iOS apps cannot run yt-dlp; the command refuses there as well) and printing
+(the print command is compiled for the desktop only). The library is now also built as a
+static library, which is how the iOS app links it, and `run()` is the mobile entry point.
+
+The phone layout is one set of styles for screens narrower than 720px, which the desktop
+window never is: the navigation becomes a tab bar along the bottom, every screen is one
+column, the page keeps clear of the status bar, notch and home indicator (`viewport-fit=cover`
+and the safe-area insets), keys are 30px wide and the keyboard scrolls itself to the lit keys,
+and chord boxes stand two to a row. Taps do not wait to see if they are a double-tap zoom. At
+launch the app sets the iOS audio session to playback, so Muse sounds with the silent switch on
+and mixes with other apps, as an instrument should.
+
+Still to do: recordings must be MP3, while iPhone recordings are usually M4A; the spectrogram
+and score screens are laid out for a mouse; and neither sound nor transcription has been tried
+on a real phone. Tauri CLI 2.11.5 is used because later versions need Rust 1.92.
+
 ## 5. Scores, chords and the keyboard
 
 ### 5.1 The chord chart
@@ -361,7 +396,8 @@ as follows. The cursor moves from bar to bar. What plays along is the **chords**
 from section 5.5 on each bar, lit on the keyboard visualiser, or the **original MP3** with the
 chart following it, which is the more useful of the two: the beat grid already ties every bar
 to its place in the recording, so a loop over bars 9 to 12 loops that passage of the MP3.
-Playing the MP3 slower without changing its pitch is a later candidate (section 9).
+Playing the MP3 slower without changing its pitch is built on the Transcribe screen (see
+"Practice tools" below).
 
 - Select a bar range in the score and loop it.
 - Tempo follows the score's markings, scaled by a practice percentage (for example 60%).
@@ -389,9 +425,34 @@ that follows. A click on a bar, or the arrow keys, moves the place; the space ba
 pauses.
 
 The beats inside a bar are spaced evenly between its two bar lines, which is where the click
-falls. Not built: playing slower or faster (the recording would change pitch), beat
+falls. Not built here: playing slower or faster (the Transcribe screen does, see below), beat
 subdivisions, and a metronome with no recording. The earlier lead-sheet playback, with its
 tempo percentage and the tune on a sampler, went with the lead sheet.
+
+**Practice tools (2026-12-14).** Two additions for practising rather than transcribing:
+
+- **Slower at the same pitch.** The Transcribe screen plays the recording at 90%, 75%, 60%
+  or 50%. Playing a buffer at a lower rate would lower its pitch, so Rust stretches it instead
+  (`muse_audio::stretch`, WSOLA): the recording is cut into 46 ms pieces overlapped by half,
+  laid down further apart than they were taken, each taken from within 12 ms of its place at
+  the point where it lines up best with the sound already laid down, so the waves join without
+  a beat. The search compares every few samples first and then every sample near the best
+  place, which slows a three-minute recording in about a second. Each speed is made once, when
+  first chosen, and kept. The cursor reads the recording's place as the time played times the
+  speed.
+- **Loops on the recording.** A loop is a passage in seconds: the bar the cursor is in, or a
+  Shift-drag across the picture, snapped to the nearest beat. It loops without a gap, at any
+  speed, and the detected notes, when they play along, are scheduled again each time round.
+- **A practice band on the Chords screen.** `muse_theory::backing` arranges each chord's bar
+  in one of three styles: swing (a walking bass, a note a beat, ending a half step from the
+  next chord's root, Charleston and two-and-four comping, the ride's swung pattern), straight
+  (root and fifth, pushed chords, a backbeat) and ballad (half notes, held chords, soft
+  cymbals). Each chord has four versions of its bar, which the playing takes in turn. The
+  bass's roots sit between E1 and E♭2, and every note is on a four-string bass. The chords'
+  hits carry no notes: they are struck with the voicing or guitar shape the chord is shown
+  with. The bass and drums are made in the web view from oscillators and noise, as the
+  stand-in piano is, so no further SoundFont is needed; a sampled upright bass is a possible
+  improvement.
 
 The design point above is **not yet met**. Sound still comes from the web view: clicks and
 notes are scheduled on the WebAudio clock a quarter of a second ahead, which keeps them

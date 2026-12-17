@@ -58,6 +58,21 @@ export class Keyboard {
   }
 
   /**
+   * Scrolls the keyboard, when it is wider than its box (on a phone), so that the keys given
+   * as MIDI notes are in view. Keys already in view leave it where it is.
+   */
+  reveal(midis) {
+    const box = this.container.parentElement;
+    if (!box || box.scrollWidth <= box.clientWidth) return;
+    const buttons = midis.map((midi) => this.buttons.get(midi)).filter(Boolean);
+    if (!buttons.length) return;
+    const left = Math.min(...buttons.map((button) => button.offsetLeft));
+    const right = Math.max(...buttons.map((button) => button.offsetLeft + button.offsetWidth));
+    if (left >= box.scrollLeft && right <= box.scrollLeft + box.clientWidth) return;
+    box.scrollLeft = Math.max(0, (left + right) / 2 - box.clientWidth / 2);
+  }
+
+  /**
    * Dims the keys outside `low` to `high` (MIDI notes), for an instrument's range. With no
    * arguments every key is in range.
    */
@@ -76,6 +91,8 @@ export class Keyboard {
    */
   setLit(labels) {
     const lit = new Map(labels.map((label) => [label.midi, label]));
+    // Once the keys are lit, bring them into view if the keyboard is scrolled away from them.
+    requestAnimationFrame(() => this.reveal([...lit.keys()]));
     for (const key of this.keys) {
       const button = this.buttons.get(key.midi);
       const label = lit.get(key.midi);

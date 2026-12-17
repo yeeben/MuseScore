@@ -8,6 +8,8 @@ rust-version.workspace = true
 [lib]
 name = "muse_app"
 path = "src/lib.rs"
+# The iPhone app links the library as a static library; the desktop binary uses it as Rust.
+crate-type = ["staticlib", "cdylib", "rlib"]
 
 [[bin]]
 name = "muse-app"

@@ -11,8 +11,8 @@
 
 use crate::chart::{self, ChartChange, ChartView};
 use crate::chords::{
-    self, BuiltChord, ChordOptions, ChordRef, Identified, NamedChord, PianoKey, ProgressionChord,
-    Suggested,
+    self, BandHit, BuiltChord, ChordOptions, ChordRef, Identified, NamedChord, PianoKey,
+    ProgressionChord, Suggested,
 };
 use crate::guitar::{self, GuitarView};
 use crate::melody::{self, MelodyView};
@@ -80,6 +80,18 @@ pub fn suggest_chords(key: String, progression: Vec<ChordRef>) -> Result<Vec<Sug
     chords::suggest_chords(&key, &progression).map_err(|error| error.to_string())
 }
 
+/// What the practice band plays for each chord of a progression. See [`chords::backing`].
+#[tauri::command]
+pub fn backing(
+    key: String,
+    chords: Vec<ChordRef>,
+    next: Vec<Option<usize>>,
+    beats_per_bar: u8,
+    style: String,
+) -> Result<Vec<Vec<Vec<BandHit>>>, String> {
+    chords::backing(&key, &chords, &next, beats_per_bar, &style).map_err(|error| error.to_string())
+}
+
 /// Asks the user to pick an MP3 and answers with its path, or nothing if they cancelled.
 #[tauri::command(async)]
 pub fn choose_recording<R: tauri::Runtime>(app: tauri::AppHandle<R>) -> Option<String> {
@@ -100,6 +112,10 @@ pub fn fetch_youtube<R: tauri::Runtime>(
     app: tauri::AppHandle<R>,
     link: String,
 ) -> Result<String, String> {
+    // A phone app cannot run yt-dlp; the screen hides the link there.
+    if cfg!(mobile) {
+        return Err("Fetching from YouTube needs Muse on a computer.".to_string());
+    }
     // The application's own cache folder. Tauri's test runtime, which the development bridge
     // uses, has no identifier, so a name is supplied rather than writing into the cache root.
     let identifier = app.config().identifier.clone();
@@ -157,11 +173,15 @@ pub fn spectrogram_cells(workspace: State<'_, Workspace>) -> Result<Response, St
         .map_err(|error| error.to_string())
 }
 
-/// The recording's sound as raw 16-bit samples, for playing back. See [`Session::audio`].
+/// The recording's sound as raw 16-bit samples, for playing back: at its own speed, or at
+/// `speed` (0.5 is half speed) with the same pitch. See [`Session::audio_at`].
 #[tauri::command(async)]
-pub fn recording_audio(workspace: State<'_, Workspace>) -> Result<Response, String> {
+pub fn recording_audio(
+    workspace: State<'_, Workspace>,
+    speed: Option<f64>,
+) -> Result<Response, String> {
     workspace
-        .with(|session| Ok(session.audio()))
+        .with(|session| Ok(session.audio_at(speed.unwrap_or(1.0))))
         .map(Response::new)
         .map_err(|error| error.to_string())
 }
@@ -382,13 +402,35 @@ pub fn piano_note<R: tauri::Runtime>(
         .map_err(|error| error.to_string())
 }
 
+/// Where the app is running: `ios`, `android` or `desktop`. The screens hide what a phone
+/// cannot do, such as fetching from YouTube or printing.
+#[tauri::command]
+pub fn platform() -> &'static str {
+    if cfg!(target_os = "ios") {
+        "ios"
+    } else if cfg!(target_os = "android") {
+        "android"
+    } else {
+        "desktop"
+    }
+}
+
 /// Opens the system's print dialog for the window, which is also how the chart is saved as
-/// a PDF. The screen's print styles leave only the page of the chart.
+/// a PDF. The screen's print styles leave only the page of the chart. A phone has no print
+/// dialog here, and the screen hides the button there.
 #[tauri::command]
 pub fn print_score<R: tauri::Runtime>(window: tauri::WebviewWindow<R>) -> Result<(), String> {
-    window
-        .print()
-        .map_err(|error| format!("The print dialog could not be opened: {error}"))
+    #[cfg(desktop)]
+    {
+        window
+            .print()
+            .map_err(|error| format!("The print dialog could not be opened: {error}"))
+    }
+    #[cfg(mobile)]
+    {
+        let _ = window;
+        Err("Printing needs Muse on a computer.".to_string())
+    }
 }
 
 #[cfg(test)]
@@ -511,6 +553,43 @@ mod tests {
             )
             .unwrap_err();
         assert!(no_sound.as_str().unwrap().contains("banjo"), "{no_sound}");
+    }
+
+    #[test]
+    fn backing_answers_with_each_chords_bars() {
+        let band = invoke(
+            "backing",
+            json!({
+                "key": "C major",
+                "chords": [{ "root": 2, "quality": "m7" }, { "root": 7, "quality": "7" }],
+                "next": [1, null],
+                "beatsPerBar": 4,
+                "style": "swing",
+            }),
+        )
+        .unwrap();
+        let bars = band.as_array().unwrap();
+        assert_eq!(bars.len(), 2);
+        assert_eq!(bars[0].as_array().unwrap().len(), 4);
+        let first = &bars[0][0][0];
+        assert_eq!(first["beat"], json!(0.0));
+        let bass: Vec<&Value> = bars[0][0]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|hit| hit["part"] == "bass")
+            .collect();
+        assert_eq!(bass[0]["midi"], json!(38));
+        let refused = invoke(
+            "backing",
+            json!({ "key": "C major", "chords": [], "next": [], "beatsPerBar": 4, "style": "polka" }),
+        );
+        assert!(refused.unwrap_err().as_str().unwrap().contains("polka"));
+    }
+
+    #[test]
+    fn the_platform_is_desktop_here() {
+        assert_eq!(invoke("platform", json!({})).unwrap(), json!("desktop"));
     }
 
     #[test]

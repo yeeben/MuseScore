@@ -6,6 +6,7 @@
 //! - **Rewrite** keys and chord symbols for a transposing instrument: [`Instrument`].
 //! - **Suggest** what chord could come next, and why: [`suggest()`].
 //! - **Choose notes** for a melodic line over each chord, and why: [`melody`].
+//! - **Back a progression** with bass, chords and drums, to practise over: [`backing`].
 //!
 //! The crate has no dependencies and does no input or output, so everything in it can be tried
 //! from a test or from the `muse` command-line tool.
@@ -60,6 +61,7 @@
 //! assert_eq!(keys, ["B3", "E4", "F4", "A4"]);
 //! ```
 
+pub mod backing;
 pub mod chord;
 pub mod error;
 pub mod guitar;
