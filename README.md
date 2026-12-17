@@ -5,6 +5,8 @@ bars and the likely chord of each, and shows them as a chord chart you can trans
 along with. It also names, builds and suggests chords on a piano keyboard. It is a Tauri
 application with its core written in Rust.
 
+![The Chords screen: Dm7 lit on the keyboard, the chord builder below, and a ii–V–I progression with the swing band chosen](docs/screenshots/chords-desktop.png)
+
 > **Change of direction (design draft 8).** The goal of transcription is now the likely chord
 > of each bar, shown as a chord chart, instead of the notes that were played. The Score screen
 > is now that chart, and [`muse chords`](#finding-the-chords-of-a-recording) prints the same
@@ -128,6 +130,8 @@ recording takes a few seconds. It is the same reading `muse chords` prints.
 
 ### Chords
 
+![The Chords screen in guitar view: five ways to play C6 as chord boxes with fingering](docs/screenshots/chords-guitar-desktop.png)
+
 - Click piano keys to name the chord they make, in the key you choose.
 - Build a chord from a root, a quality and a voicing (inversions, shell, rootless A and B, two
   hands), shown with the left hand in blue and the right in amber.
@@ -201,6 +205,14 @@ band. There is no navigation and no Transcribe, Score or Melody screen. On a pho
 progression, with Play and Band, comes straight after the chord on show rather than at the
 foot of the page, the keys are wide enough for a finger and the keyboard scrolls itself to the
 lit keys. Sound plays with the ringer switch on silent, as a music app's does.
+
+<p>
+  <img src="docs/screenshots/iphone-chords.png" alt="The iPhone app: the key, Dm7 on the keyboard, and Play" width="300">
+  &nbsp;
+  <img src="docs/screenshots/iphone-progression.png" alt="The iPhone app playing a progression with the swing band, Am7 lit" width="300">
+</p>
+
+These were taken in the iPhone 15 simulator.
 
 To build it you need Xcode, the Rust iOS targets, the Tauri command-line tool and XcodeGen:
 
