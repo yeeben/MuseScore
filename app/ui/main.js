@@ -44,8 +44,10 @@ for (const item of document.querySelectorAll('.nav-item')) {
 }
 
 // Sound may only start from a click or a key press, so wake the audio engine on the first one.
+// On iOS only the end of a tap counts, which listenForUnlock covers.
 document.addEventListener('pointerdown', sound.wake, { capture: true });
 document.addEventListener('keydown', sound.wake, { capture: true });
+sound.listenForUnlock();
 
 startTranscribe(() => show('score'));
 startScore({

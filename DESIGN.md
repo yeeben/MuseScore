@@ -289,6 +289,14 @@ and the active keyboards, all used only inside the app. The iOS version, 1.0.0, 
 `tauri.ios.conf.json`, so the desktop app keeps the workspace version. Signing waits for an
 Apple developer team; the steps are in the README.
 
+**Sound on iOS.** In a web view on iOS, WebKit keeps the audio engine stopped until the end
+of a tap (a finger landing does not count), and plays web audio as ambient sound, which the
+ringer switch silences, whatever the app's own audio session says. So the sound module asks
+for `navigator.audioSession.type = 'playback'` before it makes the engine, plays a silent
+sample from the first tap's `touchend` or `click` to start it, and restarts the engine when
+iOS has left it `interrupted` (after a call or a trip to the background). Playback sound
+pauses other apps' music while Muse plays, as most music apps do.
+
 
 **The Chords screen alone (2026-12-16).** The phone app is the Chords screen and nothing else:
 the navigation, the Melody button and the mention of the Score screen carry the

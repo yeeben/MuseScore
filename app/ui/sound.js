@@ -394,15 +394,41 @@ function Engine(ac) {
 let context = null;
 let engine = null;
 
+let unlocked = false;
+
 function live() {
   if (!context) {
     const AudioContextClass = window.AudioContext || window.webkitAudioContext;
     if (!AudioContextClass) return null;
+    // On iOS, WebKit plays web audio as ambient sound, which the ringer switch silences,
+    // unless the page asks for playback. Muse is an instrument, so it asks.
+    if (navigator.audioSession) navigator.audioSession.type = 'playback';
     context = new AudioContextClass();
     engine = Engine(context);
   }
-  if (context.state === 'suspended') context.resume();
+  // iOS also leaves the engine 'interrupted' after a phone call or a trip to the background.
+  if (context.state !== 'running') context.resume().catch(() => {});
   return engine;
+}
+
+/**
+ * iOS lets sound start only from the end of a tap, not the moment a finger lands, and only
+ * once something has played: a silent sample, played from the tap, opens the way for the
+ * rest. Elsewhere it costs nothing.
+ */
+function unlock() {
+  if (!live()) return;
+  if (!unlocked) {
+    const silence = context.createBufferSource();
+    silence.buffer = context.createBuffer(1, 1, context.sampleRate);
+    silence.connect(context.destination);
+    silence.start(0);
+    unlocked = true;
+  }
+  if (context.state === 'running') {
+    document.removeEventListener('touchend', unlock, true);
+    document.removeEventListener('click', unlock, true);
+  }
 }
 
 /**
@@ -412,6 +438,12 @@ function live() {
  */
 export function wake() {
   live();
+}
+
+/** Listens for the taps that may start sound: on iOS, the end of a tap, or the click after. */
+export function listenForUnlock() {
+  document.addEventListener('touchend', unlock, true);
+  document.addEventListener('click', unlock, true);
 }
 
 export function now() {
