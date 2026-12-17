@@ -198,7 +198,7 @@ the screen stops it.
 
 ## On the iPhone: the Chords screen
 
-On the `iphone-chords` branch Muse also builds as an iPhone app, with Tauri's iOS support.
+Muse also builds as an iPhone app, with Tauri's iOS support.
 The phone app is the Chords screen alone: the keyboard and chord name, the chord builder,
 guitar shapes, suggestions, the starting progressions, and the progression with its practice
 band. There is no navigation and no Transcribe, Score or Melody screen. On a phone the
@@ -237,7 +237,87 @@ succeeds.
 cargo tauri ios build --debug --target aarch64-sim
 ```
 
-The Xcode project Tauri generated is kept in `app/src-tauri/gen/apple`.
+The Xcode project Tauri generated is kept in `app/src-tauri/gen/apple`. After changing its
+`project.yml`, run `xcodegen generate` in that folder.
+
+### Opening it in Xcode
+
+Open it through Tauri, from `app/src-tauri`, and leave that command running while you use
+Xcode. Xcode's build compiles the Rust code by asking that command, so a Run started from an
+Xcode you opened yourself stops with "failed to read CLI options".
+
+```bash
+cargo tauri ios run --open
+```
+
+This builds the screens into the app, so it works the same in a simulator and on your iPhone.
+(`cargo tauri ios dev --open` serves them from the Mac instead, which a phone can reach only
+with `--host` and both on the same Wi-Fi.)
+
+Then in Xcode:
+
+1. In the bar at the top, check the scheme is **muse-app_iOS**, and pick a simulator (an
+   iPhone 15, say) or your iPhone as the place to run it.
+2. Press **Run** (the triangle, or Cmd-R). The first build takes a few minutes, for the Rust.
+3. For your own iPhone: plug it in and trust the Mac, turn on Developer Mode on the phone
+   (Settings, Privacy & Security), and in Xcode choose the **muse-app** project, the
+   **muse-app_iOS** target, **Signing & Capabilities**, and pick your team (sign in to your
+   Apple account first, under Xcode, Settings, Accounts). A free Apple
+   account works for your own phone, though the app then stops opening after seven days
+   until you run it again. Tauri may set the team back when it next builds, so
+   also add it to `tauri.ios.conf.json`, as in step 2 below.
+
+Changes to the screens (`app/ui`) and to the Rust need another Run. Stop the Tauri command
+with Ctrl-C when you are done.
+
+### Putting it on the App Store
+
+The project is ready for the App Store except for what needs your Apple account. What is
+already set:
+
+- Bundle ID `io.github.yeeben.muse`, version 1.0.0 (set for iOS alone in
+  `app/src-tauri/tauri.ios.conf.json`; the desktop app keeps the workspace version).
+- iPhone only, portrait only, always dark, Music category. On an iPad it runs as an iPhone app.
+- The keyboard icon at every iOS size, and a dark launch screen to match the app.
+- A privacy manifest, `gen/apple/muse-app_iOS/PrivacyInfo.xcprivacy`: no tracking and no data
+  collected, with Apple's reasons for the system calls in the built app.
+- `ITSAppUsesNonExemptEncryption` is false, so App Store Connect does not ask about export
+  rules for each build: Muse uses no encryption of its own.
+- Both instrument SoundFonts are CC0 public domain, so they can ship in the app.
+
+What you need to do:
+
+1. Join the [Apple Developer Program](https://developer.apple.com/programs/) and find your
+   Team ID (ten letters and digits) under Membership details.
+2. Add the team to `app/src-tauri/tauri.ios.conf.json`, so Tauri signs with it:
+
+   ```json
+   {
+     "version": "1.0.0",
+     "bundle": { "iOS": { "developmentTeam": "YOUR_TEAM_ID" } }
+   }
+   ```
+
+3. Try it on your own iPhone first, from Xcode as above. Listen to the piano, guitar and
+   band, with the ringer switch both ways.
+
+4. In [App Store Connect](https://appstoreconnect.apple.com), make a new app with the bundle
+   ID above. It needs a name that is free on the store (Muse alone is probably taken, and
+   MuseScore is another company's product, so keep it out of the name), a description,
+   screenshots at 6.9" and 6.5", a privacy policy link, and an age rating. For App
+   Privacy, answer that no data is collected.
+5. Build the upload, from `app/src-tauri`, raising the build number each time you upload the
+   same version. The `.ipa` lands in `gen/apple/build/arm64/`.
+
+   ```bash
+   cargo tauri ios build --export-method app-store-connect --build-number 1
+   ```
+
+6. Upload the `.ipa` with Apple's Transporter app (or open the project with `--open` and use
+   Xcode's Organizer), try it through TestFlight, then submit it for review.
+
+If Apple's upload check emails about a missing privacy reason (ITMS-91053), add that API and
+reason to the privacy manifest and upload a new build.
 
 ## Working on the code
 

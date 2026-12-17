@@ -275,7 +275,20 @@ Dependencies: `muse-theory` depends on nothing. `muse-score` uses `muse-theory`.
                (the same chord table and progression rules choose the chords of a recording)
 ```
 
-### 4.1 The iPhone app (branch `iphone-chords`)
+### 4.1 The iPhone app
+
+**Ready for the App Store (2026-12-16).** The app is set up for a first release as an iPhone
+app only, held in portrait: the Chords screen is laid out for a narrow screen, and on a phone
+turned sideways or an iPad it would switch to the desktop's two columns, which have not been
+tried by touch. It is always dark, so the status bar, form controls and the launch screen
+(now the page's own colour, `#14161a`) match the page, and the window's background is that
+colour too, so no white shows before the page draws. A privacy manifest says Muse tracks
+nothing and collects nothing, and gives Apple's reasons for the four kinds of system call it
+asks about that were found in the built app: file dates, user defaults, the time since start-up
+and the active keyboards, all used only inside the app. The iOS version, 1.0.0, is set in
+`tauri.ios.conf.json`, so the desktop app keeps the workspace version. Signing waits for an
+Apple developer team; the steps are in the README.
+
 
 **The Chords screen alone (2026-12-16).** The phone app is the Chords screen and nothing else:
 the navigation, the Melody button and the mention of the Score screen carry the
