@@ -13,6 +13,8 @@
 		5202EAE68B5BC2019736F474 /* libapp.a in Frameworks */ = {isa = PBXBuildFile; fileRef = A1F0664F782F35FFC1779E5C /* libapp.a */; };
 		63C966C3B4BEE61F3C2F0562 /* main.mm in Sources */ = {isa = PBXBuildFile; fileRef = 79BAADAFDD95F2B6634FE1CA /* main.mm */; };
 		6AB3E65EAEBBD5C5232B9615 /* assets in Resources */ = {isa = PBXBuildFile; fileRef = 72E2713F40E94E2CB6C01A1E /* assets */; };
+		76E0F4C294AD36E7E5F77C00 /* AVFoundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 1C57D2682562FB0C71AF0A39 /* AVFoundation.framework */; };
+		8EC93E749178D2E80E23CC41 /* libapp.a in Resources */ = {isa = PBXBuildFile; fileRef = 602A69B283384318A36099F2 /* libapp.a */; };
 		8F71912E125F072B73A9267F /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 7FCD2617CFE15A5D59EE4F73 /* Assets.xcassets */; };
 		9A6B6F1143781EA4DE98D63D /* Security.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 1F20E2A97F54D39004B6EE0F /* Security.framework */; };
 		A890E6A6C61959E2C7249682 /* QuartzCore.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 0209A0E28C6B3EE4752174B3 /* QuartzCore.framework */; };
@@ -27,10 +29,12 @@
 		056E6F5E97D7ACD4ABE775DA /* muse-app_iOS.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = "muse-app_iOS.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		12272D966791DF10654374BD /* chords.rs */ = {isa = PBXFileReference; path = chords.rs; sourceTree = "<group>"; };
 		13395860A8771BB214B31B01 /* score.rs */ = {isa = PBXFileReference; path = score.rs; sourceTree = "<group>"; };
+		1C57D2682562FB0C71AF0A39 /* AVFoundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = AVFoundation.framework; path = System/Library/Frameworks/AVFoundation.framework; sourceTree = SDKROOT; };
 		1F20E2A97F54D39004B6EE0F /* Security.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Security.framework; path = System/Library/Frameworks/Security.framework; sourceTree = SDKROOT; };
 		22131B8299E27D84AFAF7BE4 /* chart.rs */ = {isa = PBXFileReference; path = chart.rs; sourceTree = "<group>"; };
 		3454C39502097DB830D239D1 /* muse-app_iOS.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = "muse-app_iOS.entitlements"; sourceTree = "<group>"; };
 		5255869653467BB1C93C491C /* MetalKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = MetalKit.framework; path = System/Library/Frameworks/MetalKit.framework; sourceTree = SDKROOT; };
+		602A69B283384318A36099F2 /* libapp.a */ = {isa = PBXFileReference; lastKnownFileType = archive.ar; path = libapp.a; sourceTree = "<group>"; };
 		64B3E6206DC09AFEE2E742A8 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		6F295B340CE498E4670931D9 /* bindings.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = bindings.h; sourceTree = "<group>"; };
 		72E2713F40E94E2CB6C01A1E /* assets */ = {isa = PBXFileReference; lastKnownFileType = folder; path = assets; sourceTree = SOURCE_ROOT; };
@@ -57,6 +61,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				5202EAE68B5BC2019736F474 /* libapp.a in Frameworks */,
+				76E0F4C294AD36E7E5F77C00 /* AVFoundation.framework in Frameworks */,
 				1F8CF12C4554ADB5F77740B7 /* CoreGraphics.framework in Frameworks */,
 				AC4A489F47634A451E5612D4 /* Metal.framework in Frameworks */,
 				DAB57BC6D4741BA97F0052A1 /* MetalKit.framework in Frameworks */,
@@ -123,6 +128,7 @@
 		3CCDECCABD400FA98D9FF536 /* Externals */ = {
 			isa = PBXGroup;
 			children = (
+				C8F418B8022D8AE29CFBD399 /* arm64 */,
 			);
 			path = Externals;
 			sourceTree = "<group>";
@@ -133,6 +139,22 @@
 				CE95EEB080E862A46258499E /* muse-app */,
 			);
 			path = Sources;
+			sourceTree = "<group>";
+		};
+		BE6881B8F6E6412E0EDC2332 /* debug */ = {
+			isa = PBXGroup;
+			children = (
+				602A69B283384318A36099F2 /* libapp.a */,
+			);
+			path = debug;
+			sourceTree = "<group>";
+		};
+		C8F418B8022D8AE29CFBD399 /* arm64 */ = {
+			isa = PBXGroup;
+			children = (
+				BE6881B8F6E6412E0EDC2332 /* debug */,
+			);
+			path = arm64;
 			sourceTree = "<group>";
 		};
 		CE95EEB080E862A46258499E /* muse-app */ = {
@@ -147,6 +169,7 @@
 		D4B13D691D969BD147B269E8 /* Frameworks */ = {
 			isa = PBXGroup;
 			children = (
+				1C57D2682562FB0C71AF0A39 /* AVFoundation.framework */,
 				B51E4CA8EF47CB1DA2201643 /* CoreGraphics.framework */,
 				A1F0664F782F35FFC1779E5C /* libapp.a */,
 				CEA5E71DD46E698854429ABC /* Metal.framework */,
@@ -166,6 +189,13 @@
 				3454C39502097DB830D239D1 /* muse-app_iOS.entitlements */,
 			);
 			path = "muse-app_iOS";
+			sourceTree = "<group>";
+		};
+		"TEMP_FA77A7A1-8230-4194-869B-C109C9267719" /* x86_64 */ = {
+			isa = PBXGroup;
+			children = (
+			);
+			path = x86_64;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -229,6 +259,7 @@
 				8F71912E125F072B73A9267F /* Assets.xcassets in Resources */,
 				FFE49240F252B80449E7D818 /* LaunchScreen.storyboard in Resources */,
 				6AB3E65EAEBBD5C5232B9615 /* assets in Resources */,
+				8EC93E749178D2E80E23CC41 /* libapp.a in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

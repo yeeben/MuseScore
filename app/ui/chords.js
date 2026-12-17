@@ -637,7 +637,7 @@ function readingNote() {
       : 'Only one reading of these notes';
     return `${why}. ${also}`;
   }
-  if (keys.length === 0) return 'Click keys to choose notes';
+  if (keys.length === 0) return 'Press keys to choose notes';
   if (!enoughNotes) return 'A chord needs at least three different notes';
   return 'No common chord matches these notes';
 }
@@ -693,7 +693,7 @@ function draw() {
     ? 'The keys show the chord that is sounding.'
     : hasHands
       ? 'Blue keys are the left hand, amber the right.'
-      : 'Click keys to toggle notes. The name updates as you go.';
+      : 'Press keys to toggle notes. The name updates as you go.';
   element('play-keys').disabled = guitarMode ? currentShapeKeys().length === 0 : state.pressed.length === 0;
   element('add-current').disabled = !top;
   element('add-current').textContent = editing ? `Insert after chord ${selected + 1}` : 'Add to progression';
@@ -833,7 +833,7 @@ function drawGuitar() {
   element('guitar-note').textContent = !current
     ? 'Build a chord below, or choose one of the progression, to see how to play it.'
     : current.shapes.length
-      ? `Ways to play ${current.symbol}, from the bottom of the neck up. The numbers are fingers, 1 for the first finger; a bar is the first finger laid across the strings. Click one to hear it.`
+      ? `Ways to play ${current.symbol}, from the bottom of the neck up. The numbers are fingers, 1 for the first finger; a bar is the first finger laid across the strings. Press one to hear it.`
       : `No guitar shape found for ${current.symbol}.`;
 }
 

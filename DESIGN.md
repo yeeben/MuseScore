@@ -275,7 +275,20 @@ Dependencies: `muse-theory` depends on nothing. `muse-score` uses `muse-theory`.
                (the same chord table and progression rules choose the chords of a recording)
 ```
 
-### 4.1 The iPhone spike (2026-12-13, branch `ios-spike`)
+### 4.1 The iPhone app (branch `iphone-chords`)
+
+**The Chords screen alone (2026-12-16).** The phone app is the Chords screen and nothing else:
+the navigation, the Melody button and the mention of the Score screen carry the
+`desktop-only` class, which hides them when the `platform` command answers `ios` or
+`android`, and a few sentences have a `phone-only` version that says tap instead of click.
+Below 720px wide the Chords screen's two columns become one list, in this order: the chord on
+show, the progression (with Play, tempo and the band), the chord builder, the suggestions and
+the starting progressions. The other screens are still built into the app, only not shown, so
+adding Melody back is a matter of showing its door. Tried in the simulator: the screen, the
+builder, suggestions into the progression, and the swing band playing through it. Sound has not
+been heard on a phone.
+
+The spike that came before it, on 2026-12-13:
 
 Tauri 2 builds the same project for iOS, and it was tried in the simulator. Every crate
 compiled for `aarch64-apple-ios-sim` unchanged, the Rust commands answer, rustysynth loads both
@@ -285,12 +298,17 @@ YouTube fetch (iOS apps cannot run yt-dlp; the command refuses there as well) an
 (the print command is compiled for the desktop only). The library is now also built as a
 static library, which is how the iOS app links it, and `run()` is the mobile entry point.
 
-What the spike found still to do: the screens are the desktop layout stacked into one column
-(the sidebar becomes a block at the top, chord boxes stand one to a row, the keyboard is
-squeezed, and the page scrolls under the status bar with no safe-area padding); recordings must
-be MP3, while iPhone recordings are usually M4A; iOS mutes web audio under the silent switch
-unless the audio session is set to playback; and neither sound nor transcription has been
-tried on the phone. Tauri CLI 2.11.5 is used because later versions need Rust 1.92.
+The phone layout is one set of styles for screens narrower than 720px, which the desktop
+window never is: the navigation becomes a tab bar along the bottom, every screen is one
+column, the page keeps clear of the status bar, notch and home indicator (`viewport-fit=cover`
+and the safe-area insets), keys are 30px wide and the keyboard scrolls itself to the lit keys,
+and chord boxes stand two to a row. Taps do not wait to see if they are a double-tap zoom. At
+launch the app sets the iOS audio session to playback, so Muse sounds with the silent switch on
+and mixes with other apps, as an instrument should.
+
+Still to do: recordings must be MP3, while iPhone recordings are usually M4A; the spectrogram
+and score screens are laid out for a mouse; and neither sound nor transcription has been tried
+on a real phone. Tauri CLI 2.11.5 is used because later versions need Rust 1.92.
 
 ## 5. Scores, chords and the keyboard
 

@@ -2,14 +2,14 @@
 <html lang="en">
   <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <title>Muse</title>
     <link rel="stylesheet" href="styles.css">
     <script type="module" src="main.js"></script>
   </head>
   <body>
     <div class="app">
-      <nav class="nav" aria-label="Views">
+      <nav class="nav desktop-only" aria-label="Views">
         <div class="brand">Muse</div>
         <button type="button" class="nav-item" data-view="transcribe">Transcribe</button>
         <button type="button" class="nav-item" data-view="score">Score</button>
@@ -335,14 +335,14 @@
             <section class="panel" aria-label="Progression">
               <h2>Progression</h2>
               <p class="muted" id="progression-note" hidden></p>
-              <p class="muted" id="progression-empty">Nothing yet. Add the chord on the keyboard, pick a suggestion, start from a common pattern, or send a chart from the Score screen.</p>
+              <p class="muted" id="progression-empty">Nothing yet. Add the chord on the keyboard, pick a suggestion, or start from a common pattern<span class="desktop-only">, or send a chart from the Score screen</span>.</p>
               <div class="progression" id="progression" role="group" aria-label="Chords of the progression"></div>
               <div class="progression-controls" id="progression-controls">
                 <div class="pill-row">
                   <button type="button" class="button primary" id="play-progression">Play</button>
                   <button type="button" class="button" id="remove-chord">Remove last</button>
                   <button type="button" class="button" id="clear-progression">Clear</button>
-                  <button type="button" class="button" id="to-melody">Notes for a melody</button>
+                  <button type="button" class="button desktop-only" id="to-melody">Notes for a melody</button>
                 </div>
                 <div class="pill-row">
                   <span class="stepper">
@@ -370,7 +370,8 @@
                     <input type="number" class="number" id="progression-loop-to" min="1" value="4" aria-label="Last chord of the loop">
                   </span>
                 </div>
-                <p class="muted small-print">Click a chord to change it with the buttons on the left, and click it again to let go. Drag a chord to move it. Shift-click another chord to loop from the selected one to it. With a band on, Play adds bass and drums, and the chords are played in the band's rhythm, to practise over. With a chord selected, the arrow keys move along, Alt and an arrow moves the chord, and Delete removes it.</p>
+                <p class="muted small-print phone-only">Tap a chord to change it with the chord buttons, and tap it again to let go. Drag a chord to move it. With a band on, Play adds bass and drums, and the chords are played in the band's rhythm, to practise over.</p>
+                <p class="muted small-print desktop-only">Click a chord to change it with the buttons on the left, and click it again to let go. Drag a chord to move it. Shift-click another chord to loop from the selected one to it. With a band on, Play adds bass and drums, and the chords are played in the band's rhythm, to practise over. With a chord selected, the arrow keys move along, Alt and an arrow moves the chord, and Delete removes it.</p>
               </div>
             </section>
           </aside>

@@ -192,12 +192,15 @@ Press **Play** to hear the progression with the tempo, beats and loop set on the
 each chord's card is chosen as it sounds, so its notes light up for you to play along. Leaving
 the screen stops it.
 
-## On the iPhone (a first try)
+## On the iPhone: the Chords screen
 
-On the `ios-spike` branch Muse also builds as an iPhone app, with Tauri's iOS support. It runs
-in the simulator as the desktop screens squeezed into one column, which is not yet a phone
-layout. Fetching from YouTube and printing are hidden there, because a phone cannot run yt-dlp
-or open the print dialog.
+On the `iphone-chords` branch Muse also builds as an iPhone app, with Tauri's iOS support.
+The phone app is the Chords screen alone: the keyboard and chord name, the chord builder,
+guitar shapes, suggestions, the starting progressions, and the progression with its practice
+band. There is no navigation and no Transcribe, Score or Melody screen. On a phone the
+progression, with Play and Band, comes straight after the chord on show rather than at the
+foot of the page, the keys are wide enough for a finger and the keyboard scrolls itself to the
+lit keys. Sound plays with the ringer switch on silent, as a music app's does.
 
 To build it you need Xcode, the Rust iOS targets, the Tauri command-line tool and XcodeGen:
 
@@ -214,7 +217,9 @@ brew install xcodegen
 ```
 
 Then, from `app/src-tauri`, build for the simulator; the app lands in
-`gen/apple/build/arm64-sim/Muse.app`:
+`gen/apple/build/arm64-sim/Muse.app`. Delete `gen/apple/build` first if an earlier build is
+there: Tauri cannot replace it, and says so only near the end of a build that otherwise
+succeeds.
 
 ```bash
 cargo tauri ios build --debug --target aarch64-sim
