@@ -297,6 +297,17 @@ sample from the first tap's `touchend` or `click` to start it, and restarts the 
 iOS has left it `interrupted` (after a call or a trip to the background). Playback sound
 pauses other apps' music while Muse plays, as most music apps do.
 
+**Sound after leaving the app.** On a phone, sound could stay silent after the app had been
+in the background. Nothing in the page reacted to coming back, the tap listeners that start
+sound were taken away once it had first started, and iOS can leave the engine stuck:
+`interrupted` for good, or calling itself `running` while its clock stands still, and asking
+it to resume does not always help. Now the page asks the engine to resume when it comes back
+on screen, and every tap compares the engine's clock with the wall clock: an engine that was
+started and has not moved for 600 ms is closed and a new one made, from the tap, which iOS
+allows to start. The decoded notes are kept, and whatever was playing stops, since its timing
+was on the old engine's clock. The simulator keeps sound running in the background, so this
+was tried in a browser with the engine frozen by hand, not yet on a phone.
+
 
 **The Chords screen alone (2026-12-16).** The phone app is the Chords screen and nothing else:
 the navigation, the Melody button and the mention of the Score screen carry the

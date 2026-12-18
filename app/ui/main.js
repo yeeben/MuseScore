@@ -17,14 +17,17 @@ const START_VIEW = 'chords';
 /** The screen shown now. */
 let current = null;
 
+/** Stops whatever the screen shown now is playing. */
+function stopPlaying() {
+  if (current === 'transcribe') stopTranscribe();
+  if (current === 'score') stopScore();
+  if (current === 'chords') stopChords();
+  if (current === 'melody') stopMelody();
+}
+
 function show(view) {
   // Nothing keeps playing on a screen that is no longer shown.
-  if (current !== view) {
-    if (current === 'transcribe') stopTranscribe();
-    if (current === 'score') stopScore();
-    if (current === 'chords') stopChords();
-    if (current === 'melody') stopMelody();
-  }
+  if (current !== view) stopPlaying();
   current = view;
   for (const item of document.querySelectorAll('.nav-item')) {
     if (item.dataset.view === view) item.setAttribute('aria-current', 'page');
@@ -44,10 +47,11 @@ for (const item of document.querySelectorAll('.nav-item')) {
 }
 
 // Sound may only start from a click or a key press, so wake the audio engine on the first one.
-// On iOS only the end of a tap counts, which listenForUnlock covers.
+// On iOS only the end of a tap counts, which listenForUnlock covers; it also replaces a sound
+// engine that iOS has stopped for good, and playing stops then, as its timing is lost.
 document.addEventListener('pointerdown', sound.wake, { capture: true });
 document.addEventListener('keydown', sound.wake, { capture: true });
-sound.listenForUnlock();
+sound.listenForUnlock(stopPlaying);
 
 startTranscribe(() => show('score'));
 startScore({

@@ -42,6 +42,15 @@ import { piano as pianoKeys } from './api.js';
 const hz = (midi) => 440 * Math.pow(2, (midi - 69) / 12);
 const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
 
+/*
+ * The notes of the real instruments, decoded, by `${sound}:${midi}:${level}`; while a note
+ * is on its way the entry is the promise of it. The piano has a soft and a hard recording of
+ * each key, split at MIDI velocity 80, so each note is rendered at most twice, at a soft and
+ * a hard level; a velocity between is the nearer one made louder or quieter. They outlive
+ * the engine, so an engine that has to be started again does not fetch them twice.
+ */
+const keys = new Map();
+
 // Everything that depends on one audio context.
 function Engine(ac) {
   const master = ac.createGain();
@@ -99,13 +108,6 @@ function Engine(ac) {
     return source;
   }
 
-  /*
-   * The notes of the real instruments, decoded, by `${sound}:${midi}:${level}`; while a note
-   * is on its way the entry is the promise of it. The piano has a soft and a hard recording of
-   * each key, split at MIDI velocity 80, so each note is rendered at most twice, at a soft and
-   * a hard level; a velocity between is the nearer one made louder or quieter.
-   */
-  const keys = new Map();
   const failed = new Set();
   const levelOf = (velocity) => (velocity * 127 <= 80 ? 72 : 104);
   const loudnessOf = (velocity) => clamp((velocity * 127) / levelOf(velocity), 0.5, 1.5);
@@ -395,28 +397,82 @@ let context = null;
 let engine = null;
 
 let unlocked = false;
+/** The engine's clock and the wall clock, the last time the two were compared. */
+let seen = null;
+/** Called when the engine has had to be started again, so that nothing waits on the old one. */
+let onRestart = null;
+/** A stopped engine is given this long to show its clock moving before it is replaced. */
+const STALL_MS = 600;
+
+function build() {
+  const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+  if (!AudioContextClass) return false;
+  // On iOS, WebKit plays web audio as ambient sound, which the ringer switch silences,
+  // unless the page asks for playback. Muse is an instrument, so it asks.
+  if (navigator.audioSession) navigator.audioSession.type = 'playback';
+  context = new AudioContextClass();
+  engine = Engine(context);
+  unlocked = false;
+  seen = null;
+  return true;
+}
 
 function live() {
-  if (!context) {
-    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-    if (!AudioContextClass) return null;
-    // On iOS, WebKit plays web audio as ambient sound, which the ringer switch silences,
-    // unless the page asks for playback. Muse is an instrument, so it asks.
-    if (navigator.audioSession) navigator.audioSession.type = 'playback';
-    context = new AudioContextClass();
-    engine = Engine(context);
-  }
+  if (!context && !build()) return null;
   // iOS also leaves the engine 'interrupted' after a phone call or a trip to the background.
   if (context.state !== 'running') context.resume().catch(() => {});
   return engine;
 }
 
 /**
+ * Whether the engine has stopped and will not start again. After the app has been in the
+ * background, or another app has taken the sound, iOS can leave the engine silent: stuck
+ * 'interrupted', or calling itself 'running' with its clock standing still. Asking it to
+ * resume does not always help. The clock is the test: an engine that was started, and whose
+ * clock has not moved since it was last looked at, is not going to play.
+ */
+function stalled() {
+  const now = { wall: performance.now(), time: context.currentTime };
+  const before = seen;
+  seen = now;
+  return unlocked && before !== null && now.wall - before.wall > STALL_MS && now.time - before.time < 0.01;
+}
+
+/** Replaces a stopped engine with a new one. The decoded notes are kept. */
+function restart() {
+  const old = context;
+  try {
+    // Whatever was playing was scheduled on the old engine's clock.
+    if (onRestart) onRestart();
+    stopAll();
+  } catch (error) {
+    console.warn('Stopping the old sound engine:', error);
+  }
+  // Notes still being decoded by the old engine will never arrive.
+  for (const [name, key] of keys) if (key instanceof Promise) keys.delete(name);
+  context = null;
+  engine = null;
+  old.close().catch(() => {});
+  build();
+}
+
+/** The app is on screen again: start the engine's clock, and note where it stood. */
+function returned() {
+  if (document.visibilityState !== 'visible' || !context) return;
+  if (context.state !== 'running') context.resume().catch(() => {});
+  seen = { wall: performance.now(), time: context.currentTime };
+}
+
+/**
  * iOS lets sound start only from the end of a tap, not the moment a finger lands, and only
  * once something has played: a silent sample, played from the tap, opens the way for the
- * rest. Elsewhere it costs nothing.
+ * rest. Every tap also checks that the engine is still going, and replaces one that has
+ * stopped for good. Elsewhere it costs nothing.
  */
 function unlock() {
+  if (!live()) return;
+  // A new engine made here, from the tap itself, is allowed to start.
+  if (stalled()) restart();
   if (!live()) return;
   if (!unlocked) {
     const silence = context.createBufferSource();
@@ -424,10 +480,6 @@ function unlock() {
     silence.connect(context.destination);
     silence.start(0);
     unlocked = true;
-  }
-  if (context.state === 'running') {
-    document.removeEventListener('touchend', unlock, true);
-    document.removeEventListener('click', unlock, true);
   }
 }
 
@@ -440,10 +492,17 @@ export function wake() {
   live();
 }
 
-/** Listens for the taps that may start sound: on iOS, the end of a tap, or the click after. */
-export function listenForUnlock() {
+/**
+ * Listens for the taps that may start sound (on iOS, the end of a tap, or the click after)
+ * and for the app coming back on screen. `restarted` is called if the engine has had to be
+ * replaced, to stop whatever was playing on the old one.
+ */
+export function listenForUnlock(restarted) {
+  onRestart = restarted || null;
   document.addEventListener('touchend', unlock, true);
   document.addEventListener('click', unlock, true);
+  document.addEventListener('visibilitychange', returned);
+  window.addEventListener('pageshow', returned);
 }
 
 export function now() {
