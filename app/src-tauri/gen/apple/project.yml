@@ -2,7 +2,7 @@ name: muse-app
 options:
   bundleIdPrefix: io.github.yeeben.muse
   deploymentTarget:
-    iOS: 14.0
+    iOS: "17.6"
 fileGroups: [../../src]
 configs:
   debug: debug
